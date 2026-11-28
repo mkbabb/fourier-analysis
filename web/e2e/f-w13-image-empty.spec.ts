@@ -12,11 +12,14 @@ import { SAMPLE_IMAGE } from "./fixtures/sample";
  * main area's drop target); a dragenter makes the drop target signal; after a
  * file pick the sidebar is present and its enter RAN (the CSS transitions the
  * page started are recorded frame by frame from before the pick); in a
- * reduced-motion context the same arrival runs no transition at all.
+ * reduced-motion context the same arrival is a fade: the content's opacity
+ * alone, no travel, and the band on the short eased clock (the view's own
+ * reduced-motion rule, which glass's guard zeroed into a cut until 11.1.1;
+ * owner law: a fade, never a cut).
  */
 
 /** The transitions the sidebar's arrival can run: the aside band + the content. */
-type Seen = { prop: string; target: string };
+type Seen = { prop: string; target: string; ms: number };
 
 async function openEmpty(page: Page): Promise<void> {
     await page.goto("/visualize");
@@ -37,7 +40,7 @@ async function recordTransitions(page: Page): Promise<void> {
                     : el.matches(".viz-panel-left-wrap")
                       ? "sidebar"
                       : "";
-                if (target) w.__seen.push({ prop: a.transitionProperty, target });
+                if (target) w.__seen.push({ prop: a.transitionProperty, target, ms: Number(a.effect?.getTiming().duration) });
             }
             requestAnimationFrame(tick);
         };
@@ -124,7 +127,7 @@ test.describe("G-c — PRM context: the sidebar arrives without motion", () => {
     // still asserted on the page before it is relied on.
     test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion: "reduce" } });
 
-    test("reduced motion: no sidebar at rest, then present after a pick with no transition run", async ({ page }) => {
+    test("reduced motion: no sidebar at rest, then present after a pick by a fade, with no travel", async ({ page }) => {
         await openEmpty(page);
         expect(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
         await expect(page.locator(".viz-panel-left-wrap")).toHaveCount(0);
@@ -132,6 +135,15 @@ test.describe("G-c — PRM context: the sidebar arrives without motion", () => {
         await pickImage(page);
 
         await expect(page.locator(".configurator-aside")).toBeVisible();
-        expect(await seen(page)).toEqual([]);
+        const ran = await seen(page);
+        // The content fades in where it stands: opacity, never its transform.
+        expect(ran.filter((r) => r.startsWith("sidebar:"))).toEqual(["sidebar:opacity"]);
+        // The band opens on the short clock, not its spring.
+        expect(ran).toContain("configurator:grid-template-columns");
+        const longest = await page.evaluate(() =>
+            Math.max(...(window as unknown as { __seen: Seen[] }).__seen.map((s) => s.ms)),
+        );
+        expect(longest, "every reduced-motion leg is on the short clock").toBeLessThanOrEqual(200);
+        expect(longest, "and is a tween, never a cut").toBeGreaterThanOrEqual(100);
     });
 });
