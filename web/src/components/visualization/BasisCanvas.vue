@@ -34,6 +34,7 @@ import { PICTURE_WASH, useImageOverlay } from "./composables/useImageOverlay";
 import { fitBox, fitTransform, useViewTransform, type FitInset, type PictureFrame } from "./composables/useViewTransform";
 import { useStageGestures } from "./composables/useStageGestures";
 import { useFoundLines } from "./composables/useFoundLines";
+import { prefersReducedMotion } from "@/lib/reducedMotion";
 import { LAYER_FADE_MS, LAYER_FADE_REDUCED_MS, useLayerFade } from "./composables/useLayerFade";
 import { composeView, IDENTITY_VIEW, linkOfView, viewOfLink, type StageLink, type StageView } from "./lib/stage-view";
 import { formatWorkspaceQuery, WASH_DEFAULT } from "./lib/workspace-query";
@@ -250,8 +251,7 @@ const { drawImageOverlay, pictureBounds, hasPicture } = useImageOverlay(() => {
  * the fit keeps the picture's frame whatever the toggle.
  */
 function pictureFrame(): PictureFrame {
-    const reduce = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    return { bounds: pictureBounds(), weight: reduce ? 1 : pictureFade.strength() };
+    return { bounds: pictureBounds(), weight: prefersReducedMotion() ? 1 : pictureFade.strength() };
 }
 
 // ── The picture before the drawing (FORTY-FIRST F) ──
@@ -306,7 +306,7 @@ function startIntro(): void {
     const s = surface.value;
     const picture = s ? pictureFit(s) : null;
     if (!s || !picture) return;
-    const reduce = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || !!props.linkView;
+    const reduce = prefersReducedMotion() || !!props.linkView;
     // The clock starts on the intro's first painted frame, read in that
     // frame's callback. The drawing lands inside a long task (the result's
     // arrival, about 100 ms), so a clock started at the landing, or at the
@@ -458,8 +458,7 @@ watch(() => props.wash, (percent) => {
         return;
     }
     const from = washNow;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const dur = reduce ? LAYER_FADE_REDUCED_MS : LAYER_FADE_MS;
+    const dur = prefersReducedMotion() ? LAYER_FADE_REDUCED_MS : LAYER_FADE_MS;
     const t0 = performance.now();
     const step = (now: number) => {
         const k = Math.min(1, Math.max(0, (now - t0) / dur));

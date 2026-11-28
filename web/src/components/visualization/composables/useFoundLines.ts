@@ -2,6 +2,7 @@ import { onScopeDispose, watch } from "vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useAnimationStore } from "@/stores/animation";
 import { VIZ_COLORS } from "@/lib/colors";
+import { prefersReducedMotion } from "@/lib/reducedMotion";
 import type { CanvasSurface } from "@/components/shared/canvas/useCanvasSetup";
 import { chainGrowth, drawSketch, grownCircles, type ChainGrowth, type ViewTransform } from "../lib/canvas-drawing";
 
@@ -39,14 +40,10 @@ interface Traced {
     t0: number;
 }
 
-function reducedMotion(): boolean {
-    return !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-}
-
 /** How far a step that began at `t0` (its first painted frame; NaN: not yet painted) has come, eased 0..1. */
 function arrived(t0: number, now: number): number {
     if (Number.isNaN(t0)) return 0;
-    const k = Math.min(1, (now - t0) / (reducedMotion() ? SKETCH_FADE_REDUCED_MS : SKETCH_TRACE_MS));
+    const k = Math.min(1, (now - t0) / (prefersReducedMotion() ? SKETCH_FADE_REDUCED_MS : SKETCH_TRACE_MS));
     return 1 - (1 - k) ** 3;
 }
 
@@ -58,7 +55,7 @@ function arrived(t0: number, now: number): number {
  */
 function receded(latest: Traced, now: number): number {
     if (Number.isNaN(latest.t0)) return 0;
-    const written = latest.t0 + (reducedMotion() ? SKETCH_FADE_REDUCED_MS : SKETCH_TRACE_MS);
+    const written = latest.t0 + (prefersReducedMotion() ? SKETCH_FADE_REDUCED_MS : SKETCH_TRACE_MS);
     const k = Math.min(1, Math.max(0, (now - written) / SKETCH_RECEDE_MS));
     return 1 - (1 - k) ** 3;
 }
@@ -100,7 +97,7 @@ export function useFoundLines(opts: {
     /** One sketch as far as it has come: written along its length (faded in whole under reduced motion), at `alpha`. */
     function drawArrived(s: CanvasSurface, view: ViewTransform, sketch: Traced, alpha: number, now: number): void {
         const e = arrived(sketch.t0, now);
-        const reduce = reducedMotion();
+        const reduce = prefersReducedMotion();
         drawSketch(s, view, sketch.lines, reduce ? 1 : e, alpha * (reduce ? e : 1), VIZ_COLORS.fourier);
     }
 
@@ -124,7 +121,7 @@ export function useFoundLines(opts: {
     function drawGuide(s: CanvasSurface, view: ViewTransform): void {
         if (!guide) return;
         const arriving = opts.introProgress();
-        const reduce = reducedMotion();
+        const reduce = prefersReducedMotion();
         if (!reduce) guide.peak = Math.max(guide.peak, anim.t);
         const a = reduce
             ? SKETCH_ALPHA * (1 - arriving)
@@ -211,7 +208,7 @@ export function useFoundLines(opts: {
         givenAtLanding = pictureGive(performance.now());
         giveT0 = -1;
         sketchNow = sketchBefore = null;
-        if (!reducedMotion()) {
+        if (!prefersReducedMotion()) {
             growT0 = NaN;
             wake();
         }

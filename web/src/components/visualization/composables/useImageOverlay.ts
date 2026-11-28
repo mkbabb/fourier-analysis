@@ -2,6 +2,7 @@ import { ref, shallowRef, watch } from "vue";
 import { useGlobalDark } from "@mkbabb/glass-ui/dark";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { WASH_DEFAULT } from "../lib/workspace-query";
+import { prefersReducedMotion } from "@/lib/reducedMotion";
 import { LAYER_FADE_MS, LAYER_FADE_REDUCED_MS } from "./useLayerFade";
 import { imageSrc, overlayUrl } from "@/lib/api";
 import { keeper, laid, lightness, measureTones, washGain, type Tones } from "../lib/picture-key";
@@ -200,8 +201,7 @@ export function useImageOverlay(onImageLoaded?: () => void) {
     /** How far the old wash has crossed out (1: gone). */
     function crossed(picture: Picture): number {
         if (!picture.before) return 1;
-        const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-        const k = Math.min(1, (performance.now() - picture.before.t0) / (reduce ? LAYER_FADE_REDUCED_MS : LAYER_FADE_MS));
+        const k = Math.min(1, (performance.now() - picture.before.t0) / (prefersReducedMotion() ? LAYER_FADE_REDUCED_MS : LAYER_FADE_MS));
         if (k >= 1) picture.before = undefined;
         return 1 - (1 - k) ** 3;
     }
