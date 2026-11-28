@@ -169,6 +169,17 @@ export function chainGrowth(count: number): ChainGrowth {
     return { drawn, share: drawn > 0 ? count - (drawn - 1) : 0 };
 }
 
+/** The chain's hues for `n` circles, built once per count (a frame drew a new string per circle). */
+let chainHues: { n: number; colors: string[] } = { n: -1, colors: [] };
+function chainColors(n: number): string[] {
+    if (chainHues.n !== n) chainHues = { n, colors: Array.from({ length: n }, (_, i) => spectrumColor(i, n)) };
+    return chainHues.colors;
+}
+
+/** The connecting line's dash, one array for every frame. */
+const CONNECT_DASH = [4, 4];
+const NO_DASH: number[] = [];
+
 /**
  * Draw epicycle circles, arms, center dots, and endpoint dots.
  * Uses bbox-fitting transform when fit is provided (desktop). `growth` draws
@@ -188,8 +199,9 @@ export function drawEpicycleCircles(
     growth: ChainGrowth | null = null,
 ): void {
     const { ctx } = surface;
-    const { toScreen, scale } = view;
+    const { screenX, screenY, scale } = view;
     const end = growth ? Math.min(nVis, growth.drawn) : nVis;
+    const colors = chainColors(nVis);
 
     // Guard: an empty visible-circle count has nothing to draw.
     if (end <= 0) {
@@ -243,14 +255,14 @@ export function drawEpicycleCircles(
     };
 
     for (let i = 0; i < end; i++) {
-        const [ccx, ccy] = toScreen(visPositions[2 * i], visPositions[2 * i + 1]);
-        const [ex, ey] = toScreen(visPositions[2 * i + 2], visPositions[2 * i + 3]);
+        const ccx = screenX(visPositions[2 * i]), ccy = screenY(visPositions[2 * i + 1]);
+        const ex = screenX(visPositions[2 * i + 2]), ey = screenY(visPositions[2 * i + 3]);
         // The growing circle: its radius and its arm at their share.
         const grown = growth && i === end - 1 ? Math.min(1, Math.max(0, growth.share)) : 1;
         const tx = ccx + (ex - ccx) * grown;
         const ty = ccy + (ey - ccy) * grown;
         const r = components[i].amplitude * scale * grown;
-        const color = spectrumColor(i, nVis);
+        const color = colors[i]!;
         // X-DS DS-F-C2 — the chain's tail is hundreds of circles a pixel or
         // two across. At the full 4–5 px stroke each one paints a filled disc,
         // and they pile into a saturated bloom at the tip. Strokes and dots
@@ -387,9 +399,9 @@ export function drawConnectingLine(
     ctx.globalAlpha = epicycleAlpha;
     ctx.lineWidth = 1.5;
     ctx.lineCap = "round";
-    ctx.setLineDash([4, 4]);
+    ctx.setLineDash(CONNECT_DASH);
     ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.setLineDash(NO_DASH);
     ctx.globalAlpha = 1;
 }
 

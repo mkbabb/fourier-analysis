@@ -2,7 +2,7 @@
 import { computed, ref, watch, onMounted, onUnmounted } from "vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useAnimationStore } from "@/stores/animation";
-import { chainAt, evaluateAt, fromComponents } from "@mkbabb/fourier";
+import { chainAt, evaluateAt, fromComponents, type Spectrum } from "@mkbabb/fourier";
 import { VIZ_COLORS } from "@/lib/colors";
 import { basisDisplay } from "./lib/basis-display";
 import { normalizeBasisKey } from "@/lib/basis";
@@ -483,6 +483,18 @@ const firstPictureFade = useLayerFade(
  * epicycle inset keeps, so the inset stays put while the drawing is zoomed or
  * the fit takes in the picture (FORTY-SIXTH H).
  */
+/**
+ * The chain's cumulative positions at the clock's `t`, written into one buffer
+ * the frames share (`chainAt` built a new array of every position each frame).
+ * It is exactly the chain's length, so its last pair is the tip.
+ */
+let chainBuf = new Float64Array(0);
+function chainNow(spectrum: Spectrum, terms: number): Float64Array {
+    const len = 2 * (terms + 1);
+    if (chainBuf.length !== len) chainBuf = new Float64Array(len);
+    return chainAt(spectrum, anim.t, terms, { out: chainBuf });
+}
+
 function drawEpicycleFrame(
     s: CanvasSurface,
     data: typeof store.epicycleData & {},
@@ -502,7 +514,7 @@ function drawEpicycleFrame(
     // Single pass over the full chain: the tip is the last cumulative
     // position; the visible-circles overlay is the same array sliced.
     // (Prior implementation traversed N components twice per frame.)
-    const allPositions = chainAt(spectrum, anim.t, components.length);
+    const allPositions = chainNow(spectrum, components.length);
     const tipX = allPositions[allPositions.length - 2];
     const tipY = allPositions[allPositions.length - 1];
 
@@ -670,7 +682,7 @@ function drawMultiBasesFrame(
                     px += levelFrac * (sumHi.x[i] - px);
                     py += levelFrac * (sumHi.y[i] - py);
                 }
-                const [sx, sy] = view.toScreen(px, py);
+                const sx = view.screenX(px), sy = view.screenY(py);
                 if (isPolynomial && (sx < clipMinX || sx > clipMaxX || sy < clipMinY || sy > clipMaxY)) {
                     needsMove = true;
                     continue;
@@ -706,7 +718,7 @@ function drawMultiBasesFrame(
     if (hasEpicyclesMode && epicycleData && spectrum) {
         const components: BasisComponent[] = epicycleData.components;
         const nVis = Math.min(maxCircles.value, components.length);
-        const allPositions = chainAt(spectrum, anim.t, components.length);
+        const allPositions = chainNow(spectrum, components.length);
         const tipX = allPositions[allPositions.length - 2];
         const tipY = allPositions[allPositions.length - 1];
 

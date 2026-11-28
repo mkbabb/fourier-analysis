@@ -62,14 +62,9 @@ export function drawSketch(
     for (const line of lines) {
         if (line.length < 4) continue;
         const end = prefixOf(line, trace);
-        const [x0, y0] = view.toScreen(line[0]!, line[1]!);
-        ctx.moveTo(x0, y0);
-        for (let i = 1; i <= end.last; i++) {
-            const [x, y] = view.toScreen(line[2 * i]!, line[2 * i + 1]!);
-            ctx.lineTo(x, y);
-        }
-        const [ex, ey] = view.toScreen(end.x, end.y);
-        ctx.lineTo(ex, ey);
+        ctx.moveTo(view.screenX(line[0]!), view.screenY(line[1]!));
+        for (let i = 1; i <= end.last; i++) ctx.lineTo(view.screenX(line[2 * i]!), view.screenY(line[2 * i + 1]!));
+        ctx.lineTo(view.screenX(end.x), view.screenY(end.y));
     }
     ctx.strokeStyle = color;
     ctx.globalAlpha = Math.min(1, alpha);

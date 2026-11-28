@@ -5,7 +5,7 @@ import type { ViewTransform } from "./types";
 
 export function drawGrid(surface: CanvasSurface, view: ViewTransform): void {
     const { ctx, width, height } = surface;
-    const { cx, cy, scale, toScreen } = view;
+    const { cx, cy, scale, screenX, screenY } = view;
 
     // The grid step in data space (~40px on screen), on the one 1-2-5 ladder
     // (A2-FO-L1-23).
@@ -27,14 +27,14 @@ export function drawGrid(surface: CanvasSurface, view: ViewTransform): void {
     ctx.strokeStyle = "rgba(150, 150, 150, 0.09)";
     ctx.lineWidth = 1;
     for (let x = gridXStart; x <= gridXEnd; x += step) {
-        const [sx] = toScreen(x, 0);
+        const sx = screenX(x);
         ctx.beginPath();
         ctx.moveTo(sx, 0);
         ctx.lineTo(sx, height);
         ctx.stroke();
     }
     for (let y = gridYStart; y <= gridYEnd; y += step) {
-        const [, sy] = toScreen(0, y);
+        const sy = screenY(y);
         ctx.beginPath();
         ctx.moveTo(0, sy);
         ctx.lineTo(width, sy);
@@ -45,8 +45,8 @@ export function drawGrid(surface: CanvasSurface, view: ViewTransform): void {
     const axisColor = "rgba(150, 150, 150, 0.25)";
     ctx.strokeStyle = axisColor;
     ctx.lineWidth = 1.8;
-    const [axisX] = toScreen(0, 0);
-    const [, axisY] = toScreen(0, 0);
+    const axisX = screenX(0);
+    const axisY = screenY(0);
 
     const arrowSize = 8;
 

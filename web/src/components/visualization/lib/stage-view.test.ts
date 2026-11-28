@@ -65,7 +65,12 @@ describe("rubber band", () => {
 });
 
 describe("composeView", () => {
-    const base = { cx: 0, cy: 0, scale: 10, toScreen: (x: number, y: number): [number, number] => [W / 2 + x * 10, H / 2 - y * 10] };
+    const base = {
+        cx: 0, cy: 0, scale: 10,
+        toScreen: (x: number, y: number): [number, number] => [W / 2 + x * 10, H / 2 - y * 10],
+        screenX: (x: number) => W / 2 + x * 10,
+        screenY: (y: number) => H / 2 - y * 10,
+    };
     it("returns the fitted transform at the identity", () => {
         expect(composeView(base, IDENTITY_VIEW, W, H)).toBe(base);
     });
@@ -76,6 +81,14 @@ describe("composeView", () => {
         expect(sx).toBeCloseTo(W / 2, 6);
         expect(sy).toBeCloseTo(H / 2, 6);
         expect(c.scale).toBe(20);
+    });
+    it("maps one axis at a time exactly as the pair does", () => {
+        const c = composeView(base, zoomAbout(IDENTITY_VIEW, 2.5, 410, 220), W, H);
+        for (const [x, y] of [[0, 0], [3, -7], [-12.5, 4.25]] as const) {
+            const [sx, sy] = c.toScreen(x, y);
+            expect(c.screenX(x)).toBe(sx);
+            expect(c.screenY(y)).toBe(sy);
+        }
     });
 });
 

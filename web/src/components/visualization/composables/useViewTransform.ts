@@ -46,10 +46,12 @@ export function fitTransform(bbox: Bbox, s: { width: number; height: number }, i
     );
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
+    const screenX = (x: number) => w / 2 + (x - cx) * scale;
+    const screenY = (y: number) => top + h / 2 - (y - cy) * scale;
     return {
-        cx, cy, scale,
+        cx, cy, scale, screenX, screenY,
         toScreen(x: number, y: number): [number, number] {
-            return [w / 2 + (x - cx) * scale, top + h / 2 - (y - cy) * scale];
+            return [screenX(x), screenY(y)];
         },
     };
 }
@@ -102,7 +104,7 @@ export function useViewTransform() {
      */
     function getViewTransform(s: CanvasSurface, inset: FitInset = NO_INSET, picture: PictureFrame | null = null): ViewTransform {
         const bbox = dataBbox.value;
-        if (!bbox) return { cx: 0, cy: 0, scale: 1, toScreen: (x, y) => [x, y] };
+        if (!bbox) return { cx: 0, cy: 0, scale: 1, toScreen: (x, y) => [x, y], screenX: (x) => x, screenY: (y) => y };
         return fitTransform(picture ? stageBox(bbox, picture.bounds, picture.weight) : bbox, s, inset);
     }
 

@@ -3,7 +3,7 @@
  * and the epicycle chain at one moment.
  */
 import { ifft } from "./fft.js";
-import { coef, frequencyAt, topOf, weight, type Spectrum } from "./spectrum.js";
+import { frequencyAt, slotOf, topOf, weight, type Spectrum } from "./spectrum.js";
 
 /** Reusable buffers for `partialSum` (each of length `m`). */
 export interface Scratch {
@@ -36,13 +36,15 @@ export function partialSum(
     im.fill(0);
     const top = Math.min(topOf(s), Math.ceil(level));
     if (2 * top >= m) throw new RangeError(`partialSum: m = ${m} cannot carry the band ±${top}`);
+    // Read in place: a frame's partial sum walks every term, and `coef` returns a new pair for each.
     for (let k = -top; k <= top; k++) {
         const w = weight(k, level);
         if (!w) continue;
-        const [a, b] = coef(s, k);
+        const j = 2 * slotOf(k);
+        if (j + 1 >= s.c.length) continue;
         const i = (k + m) % m;
-        re[i] = re[i]! + w * a;
-        im[i] = im[i]! + w * b;
+        re[i] = re[i]! + w * s.c[j]!;
+        im[i] = im[i]! + w * s.c[j + 1]!;
     }
     ifft(re, im);
     for (let j = 0; j < m; j++) {

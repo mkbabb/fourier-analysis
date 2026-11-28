@@ -103,9 +103,10 @@ export function composeView(base: ViewTransform, v: StageView, w: number, h: num
         cy: base.cy - (syBase - h / 2) / base.scale,
         scale: base.scale * k,
         toScreen(dx: number, dy: number): [number, number] {
-            const [sx, sy] = base.toScreen(dx, dy);
-            return [sx * k + x, sy * k + y];
+            return [base.screenX(dx) * k + x, base.screenY(dy) * k + y];
         },
+        screenX: (dx: number) => base.screenX(dx) * k + x,
+        screenY: (dy: number) => base.screenY(dy) * k + y,
     };
 }
 
