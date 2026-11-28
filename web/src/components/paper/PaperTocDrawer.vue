@@ -423,5 +423,12 @@ function toggleDrawer() {
 .sidebar-contents-toggle[aria-expanded="false"] .contents-chevron {
     transform: rotate(180deg);
 }
+/* Reduced motion: the chevron still turns, on the shortest clock, never in
+   one frame (the dock's chevron rule). */
+@media (prefers-reduced-motion: reduce) {
+    .contents-chevron {
+        transition-duration: var(--duration-instant);
+    }
+}
 
 </style>

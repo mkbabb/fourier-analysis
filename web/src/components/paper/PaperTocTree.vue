@@ -299,4 +299,11 @@ function choose(node: PaperSectionData) {
 .toc-disclosure[data-state="open"] .toc-disclosure-icon {
     transform: rotate(90deg);
 }
+/* Reduced motion: the disclosure still turns, on the shortest clock, never in
+   one frame (the dock's chevron rule). */
+@media (prefers-reduced-motion: reduce) {
+    .toc-disclosure-icon {
+        transition-duration: var(--duration-instant);
+    }
+}
 </style>

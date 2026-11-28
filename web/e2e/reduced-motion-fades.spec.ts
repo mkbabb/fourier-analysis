@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /**
  * Owner law: reduced motion is a fade, never a cut. The site's own
@@ -7,11 +7,11 @@ import { expect, test } from "@playwright/test";
  * the like heart fades into its pressed ink, and the dock chevron, the paper
  * rail and the visualizer's column turn on short clocks.
  *
- * Producer-held (e2e/producer-held.json, O-308): glass's reduced-motion guard
- * (`a11y-overrides.css`) zeroes every transition and animation on the page, a
- * consumer's own fades included, so until glass carves opacity out of it this
- * reads RED on the guard, never on the site's rules. Read from probe elements
- * carrying the site's own classes, so it reads the rules, not a state.
+ * Until glass 11.1.1 its reduced-motion guard (`a11y-overrides.css`) zeroed
+ * every transition and animation on the page, a consumer's own fades included
+ * (O-308), so these read RED on the guard. From 11.1.1 the guard sits in its
+ * own cascade layer and the site's rules keep their clocks. Read from probe
+ * elements carrying the site's own classes, so it reads the rules, not a state.
  */
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -44,4 +44,72 @@ test("reduced motion: the site's own rules fade, never cut (REDUCED-MOTION-CUT)"
         { slideProp, slideFades: ms(slideDur) >= 100, tabName, tabFades: ms(tabDur) >= 100 },
         `REDUCED-MOTION-CUT: ${JSON.stringify(read)}`,
     ).toEqual({ slideProp: "opacity", slideFades: true, tabName: "tab-fade-in", tabFades: true });
+});
+
+/**
+ * Glass 11.1.1 no longer stills a site's own unlayered transitions under
+ * reduced motion, travel included, so every component's own `<Transition>`
+ * classes need their own reduced-motion arm. Each scoped `*-enter-from` and
+ * `*-leave-to` rule the routes load that moves its element (a transform, a
+ * translate or a scale) is probed under reduced motion: it must not move, and
+ * it must still fade (opacity below 1), so the surface arrives and leaves
+ * where it stands, by a fade. Read from the stylesheets each route loads.
+ */
+test("reduced motion: no component's own transition travels", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const seen = new Map<string, { transform: string; translate: string; scale: string; opacity: string }>();
+    const readRoute = async (p: Page) =>
+        p.evaluate(() => {
+            const moves = (s: CSSStyleDeclaration) =>
+                ["transform", "translate", "scale"].some((k) => {
+                    const v = s.getPropertyValue(k).trim();
+                    return v !== "" && v !== "none";
+                });
+            const found: string[] = [];
+            const walk = (rules: CSSRuleList) => {
+                for (const r of Array.from(rules)) {
+                    if (r instanceof CSSStyleRule) {
+                        if (!moves(r.style)) continue;
+                        for (const sel of r.selectorText.split(",").map((x) => x.trim())) {
+                            if (/^\.[\w-]+-(enter-from|leave-to)\[data-v-[\w-]+\]$/.test(sel)) found.push(sel);
+                        }
+                    } else if ("cssRules" in r) {
+                        walk((r as CSSGroupingRule).cssRules);
+                    }
+                }
+            };
+            for (const sheet of Array.from(document.styleSheets)) {
+                try {
+                    walk(sheet.cssRules);
+                } catch {
+                    // A cross-origin sheet (none here) cannot be read.
+                }
+            }
+            const out: Record<string, { transform: string; translate: string; scale: string; opacity: string }> = {};
+            for (const sel of new Set(found)) {
+                const m = /^\.([\w-]+)\[(data-v-[\w-]+)\]$/.exec(sel)!;
+                const el = document.createElement("div");
+                el.className = m[1]!;
+                el.setAttribute(m[2]!, "");
+                document.body.append(el);
+                const s = getComputedStyle(el);
+                out[sel] = { transform: s.transform, translate: s.translate, scale: s.scale, opacity: s.opacity };
+                el.remove();
+            }
+            return out;
+        });
+    for (const route of ["/gallery", "/equation", "/visualize", "/paper", "/morph"]) {
+        await page.goto(route);
+        await expect(page.locator(".app-dock")).toBeVisible({ timeout: 60_000 });
+        await page.waitForLoadState("networkidle").catch(() => {});
+        for (const [sel, v] of Object.entries(await readRoute(page))) seen.set(sel, v);
+    }
+    // The routes carry the components' own transitions (icon swaps, panel
+    // swaps, the coefficient rows, the paper's bar and back button).
+    expect(seen.size, "the routes' own transition rules were read").toBeGreaterThanOrEqual(8);
+    const moving = [...seen].filter(([, v]) => v.transform !== "none" || v.translate !== "none" || v.scale !== "none");
+    const cut = [...seen].filter(([, v]) => Number(v.opacity) >= 1);
+    expect(moving, "under reduced motion no transition class moves its element").toEqual([]);
+    expect(cut, "under reduced motion every transition class still fades").toEqual([]);
 });

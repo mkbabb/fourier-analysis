@@ -284,16 +284,25 @@ defineEmits<{
     }
 }
 
-.morph-card:has(.morph-button:active:not(:disabled)) {
-    transform: scale(0.98);
+@media (prefers-reduced-motion: no-preference) {
+    .morph-card:has(.morph-button:active:not(:disabled)) {
+        transform: scale(0.98);
+    }
+}
+/* Reduced motion: the press shows by colour, a step past the hover tone, and
+   the card keeps its size. */
+@media (prefers-reduced-motion: reduce) {
+    .morph-card:has(.morph-button:active:not(:disabled)) {
+        border-color: color-mix(in srgb, var(--accent-red) 75%, transparent);
+    }
 }
 
 /* The shape is the page's one control, and it says so before it is pressed:
    at rest it breathes (a scale of under 2 %, slow), and a hovering pointer
    draws it a step nearer (intent, inside the plate, moving no other box).
    Mid-morph the breath holds where it stands, so nothing snaps; under reduced
-   motion the shape is still. The breath is `transform`, the intent `scale`,
-   so the two compose. */
+   motion the shape is still, the hover's step included. The breath is
+   `transform`, the intent `scale`, so the two compose. */
 @media (prefers-reduced-motion: no-preference) {
     .morph-button :deep(svg) {
         animation: morph-breath 4.8s var(--ease-standard) infinite;
@@ -305,7 +314,7 @@ defineEmits<{
 .morph-button :deep(svg) {
     transition: scale var(--duration-normal) var(--ease-standard);
 }
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .morph-button:hover:not(:disabled) :deep(svg) {
         scale: 1.03;
     }

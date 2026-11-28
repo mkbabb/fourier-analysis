@@ -191,9 +191,8 @@ test.describe("o41 stage — the Magnet and the handles (1440)", () => {
             const durs = s.transitionDuration.split(",").map((x) => x.trim());
             return durs[props.indexOf("opacity")] ?? "";
         });
-        // Producer-held (e2e/producer-held.json, O-308): glass's reduced-motion
-        // guard zeroes every transition, this fade included, until it carves
-        // opacity out.
+        // Glass's reduced-motion guard zeroed this fade until 11.1.1 (O-308);
+        // from 11.1.1 it sits in its own layer and the site's 120 ms holds.
         expect(t, "REDUCED-MOTION-CUT: the handle's opacity transition").toBe("0.12s");
     });
 });

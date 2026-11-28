@@ -855,10 +855,15 @@ onUnmounted(() => {
     animation: tooltip-in var(--duration-control) var(--ease-out);
 }
 
-/* `M-L7` — the local `@media (prefers-reduced-motion: reduce) { animation: none }`
-   block is GONE: glass-ui's `utilities/a11y-overrides.css` already resets
-   `animation-duration` to 0.01ms on `*` with `!important` under the same query,
-   so the component's one act of compliance was a no-op that cost a maintainer's
-   attention and bought nothing. The clocks CSS cannot reach are gated in script,
-   above, which is where the omission actually was. */
+/* Reduced motion: the tooltip fades in where it stands, without the scale.
+   Glass 11.1.1 no longer stills a site's own animations, so this rule is the
+   tooltip's own (it popped in whole under glass's old guard). */
+@media (prefers-reduced-motion: reduce) {
+    .curve-tooltip {
+        animation-name: curve-tooltip-fade;
+    }
+}
+@keyframes curve-tooltip-fade {
+    from { opacity: 0; }
+}
 </style>

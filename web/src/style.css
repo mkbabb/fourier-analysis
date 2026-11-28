@@ -746,11 +746,13 @@ article.paper-article {
 
    The canon lives here because a Transition class is global by nature — the
    element carries the scope attribute, so an unscoped rule matches it without
-   a scope selector. The three remaining scoped copies are MORE specific
-   (`[data-v-*]` adds one attribute selector) and therefore keep winning inside
-   their own files until their owners retire them: this canon changes nothing
-   there, which is exactly why it is safe to publish from one unit. Named as
-   residue, not swept. */
+   a scope selector. A scoped copy is MORE specific (`[data-v-*]` adds one
+   attribute selector) and wins inside its own file, this arm included. One
+   remains, `PaperView.vue`'s (its own clocks and a longer travel), with its
+   own reduced-motion arm. The equation's and the visualizer's copies, which
+   matched this canon, are retired, and so is the contour settings' copy, which
+   the visualizer's always outranked (glass 11.1.1 no longer stills a site's
+   own transitions, so a copy without the arm would travel under reduced motion). */
 .slide-down-enter-active {
     transition:
         opacity 0.3s var(--ease-standard),

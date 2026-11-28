@@ -155,4 +155,8 @@ const harmonicValueText = (): string =>
 }
 .icon-swap-enter-from { opacity: 0; transform: scale(0.7); }
 .icon-swap-leave-to   { opacity: 0; transform: scale(0.7); }
+/* Reduced motion: the glyphs cross-fade at their size. */
+@media (prefers-reduced-motion: reduce) {
+    .icon-swap-enter-from, .icon-swap-leave-to { transform: none; }
+}
 </style>

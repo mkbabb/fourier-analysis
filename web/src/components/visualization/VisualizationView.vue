@@ -1115,11 +1115,13 @@ provide(IMAGE_UPLOAD_KEY, { openPicker: openFilePicker, isDragging: globalDraggi
 .panel-swap-enter-active, .panel-swap-leave-active { transition: opacity 0.2s var(--ease-standard), transform 0.2s var(--ease-standard); }
 .panel-swap-enter-from { opacity: 0; transform: translateY(4px); }
 .panel-swap-leave-to { opacity: 0; transform: translateY(-4px); }
+/* Reduced motion: the panels cross-fade in place. */
+@media (prefers-reduced-motion: reduce) {
+    .panel-swap-enter-from, .panel-swap-leave-to { transform: none; }
+}
 
-.slide-down-enter-active { transition: opacity 0.3s var(--ease-standard), transform 0.3s var(--ease-standard); }
-.slide-down-leave-active { transition: opacity 0.2s var(--ease-in), transform 0.2s var(--ease-in); }
-.slide-down-enter-from { opacity: 0; transform: translateY(-8px); }
-.slide-down-leave-to { opacity: 0; transform: translateY(-4px); }
+/* `slide-down` is the canon in style.css (the same clocks and travel, and its
+   reduced-motion arm); this file's copy outranked that arm by scope. */
 
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s var(--ease-standard); }
 .fade-enter-from, .fade-leave-to { opacity: 0; }

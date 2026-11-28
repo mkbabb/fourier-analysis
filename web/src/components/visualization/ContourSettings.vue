@@ -426,19 +426,8 @@ watch(
    `:disabled` is the one disabled channel. */
 
 
-/* A.W3.d — named properties + canonical tokens, no `transition: all`. */
-.slide-down-enter-active {
-    transition: opacity 0.25s var(--ease-out), transform 0.25s var(--ease-out);
-}
-.slide-down-leave-active {
-    transition: opacity 0.15s var(--ease-in), transform 0.15s var(--ease-in);
-}
-.slide-down-enter-from {
-    opacity: 0;
-    transform: translateY(-4px);
-}
-.slide-down-leave-to {
-    opacity: 0;
-    transform: translateY(-4px);
-}
+/* This file's `slide-down` copy is gone: its root slides in under
+   VisualizationView's `<Transition>`, where the parent's copy (later in the
+   bundle) always won it, and that copy gave way to the canon in style.css
+   (the same clocks and travel, and its reduced-motion arm). */
 </style>

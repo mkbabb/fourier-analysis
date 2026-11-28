@@ -412,6 +412,14 @@ watch(
     transform: rotate(180deg);
 }
 
+/* Reduced motion: the chevron still turns, on the shortest clock, never in
+   one frame (the dock's chevron rule). */
+@media (prefers-reduced-motion: reduce) {
+    .floating-toc-chevron {
+        transition-duration: var(--duration-instant);
+    }
+}
+
 /* The popover's list — the width of the phone less the bar's inset, its own
    scroll (the producer's thin scrollbar), under the viewport's height — is
    sized by utilities on `PopoverContent` in the template: the content element

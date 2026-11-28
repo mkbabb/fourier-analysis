@@ -261,6 +261,20 @@ const AmplitudeReadout = defineComponent({
 .coeff-list-move {
     transition: transform var(--spring-dock-duration) var(--spring-dock);
 }
+/* Reduced motion: rows fade in and out where they stand, and a bar's new
+   share and a row's new place arrive on the short eased clock the site's
+   other resizes take under reduced motion, never the spring. */
+@media (prefers-reduced-motion: reduce) {
+    .coeff-list-enter-from,
+    .coeff-list-leave-to {
+        transform: none;
+    }
+    .coeff-bar,
+    .coeff-list-move {
+        transition-duration: var(--duration-fast);
+        transition-timing-function: var(--ease-standard);
+    }
+}
 
 .coeff-row {
     cursor: default;

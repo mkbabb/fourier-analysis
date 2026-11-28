@@ -84,24 +84,6 @@
             "expiry": "at glass 10.2.0 repin"
         },
         {
-            "test": "reduced-motion-fades.spec.ts › reduced motion: the site's own rules fade, never cut (REDUCED-MOTION-CUT)",
-            "spec": "reduced-motion-fades.spec.ts",
-            "title": "reduced motion: the site's own rules fade, never cut",
-            "token": "REDUCED-MOTION-CUT",
-            "o": "O-308",
-            "row": "REDUCED-MOTION-CUT — glass's reduced-motion guard zeroes a consumer's own opacity fades (O-308 (1), W-B.17)",
-            "expiry": "at glass 11.2.0 repin"
-        },
-        {
-            "test": "o41-stage-editor.spec.ts › o41 stage — the Magnet and the handles (1440) › under reduced motion a handle fades in 120 ms",
-            "spec": "o41-stage-editor.spec.ts",
-            "title": "under reduced motion a handle fades in 120 ms",
-            "token": "REDUCED-MOTION-CUT",
-            "o": "O-308",
-            "row": "REDUCED-MOTION-CUT — glass's reduced-motion guard zeroes the editor handles' own 120 ms fade (O-308 (1), W-B.17)",
-            "expiry": "at glass 11.2.0 repin"
-        },
-        {
             "test": "o41-stage-dock.spec.ts › FORTY-FIRST H — the phone plate › every menu trigger on the plate is as wide as the touch cell",
             "spec": "o41-stage-dock.spec.ts",
             "title": "every menu trigger on the plate is as wide as the touch cell",
