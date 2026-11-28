@@ -72,6 +72,12 @@ const mousePos = ref<{ x: number; y: number } | null>(null);
 
 // ── Derived data ──
 const easedT = computed(() => easeInOutSine(t.value));
+/**
+ * The sweep's clock for the timeline, read inside the timeline's own render:
+ * the plot's template never reads `t`, so the sweep re-renders the timeline
+ * alone each frame, not the plot, its legend and its tooltip.
+ */
+const readT = () => t.value;
 const trigHarmonics = computed(() => groupTrigHarmonics(props.coefficients, props.nHarmonics));
 const dcTerm = computed(() => props.coefficients.find((c) => c.n === 0));
 const animDuration = computed(() => {
@@ -821,7 +827,7 @@ onUnmounted(() => {
 
     <!-- Timeline -->
     <ConvergenceTimeline
-        :t="t"
+        :at="readT"
         :playing="playing"
         :active-count="activeCount"
         :total-harmonics="trigHarmonics.length"

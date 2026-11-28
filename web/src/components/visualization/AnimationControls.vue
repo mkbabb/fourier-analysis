@@ -217,18 +217,30 @@ const caretLabel = computed(() =>
  * scope of its own, so the clock re-renders the node that displays it and not
  * the dock's whole tree. The scrub (X.F.W3 `.a`): `t` is continuous, one arrow
  * key moves 1 %.
+ *
+ * The scrub shows the clock at its step (the timeline rounds to it), so it is
+ * handed the clock at that step: the readout renders when what it shows moves,
+ * about five times a second on a 20 s drawing, not on every frame. The canvas
+ * keeps the continuous `t`. Its props are the same functions every render, so
+ * the slider under it is not rebuilt between steps.
  */
+const TIMELINE_STEP = 0.01;
+const timelineT = computed(() => Math.round(anim.t / TIMELINE_STEP) * TIMELINE_STEP);
+const timelineValueText = () => caretLabel.value;
+const onTimelineSeek = (next: number) => anim.seek(next);
+const onTimelineScrubStart = () => anim.startScrub();
+const onTimelineScrubEnd = () => anim.endScrub();
 const TimelineReadout = () =>
     h(FourierTimeline, {
-        modelValue: anim.t,
+        modelValue: timelineT.value,
         accessibleName: "Timeline",
         label: caretLabel.value,
-        step: 0.01,
+        step: TIMELINE_STEP,
         disabled: !ready.value,
-        valueText: () => caretLabel.value,
-        "onUpdate:modelValue": (next: number) => anim.seek(next),
-        onScrubStart: () => anim.startScrub(),
-        onScrubEnd: () => anim.endScrub(),
+        valueText: timelineValueText,
+        "onUpdate:modelValue": onTimelineSeek,
+        onScrubStart: onTimelineScrubStart,
+        onScrubEnd: onTimelineScrubEnd,
     });
 
 const LAYER_SEATS = [
