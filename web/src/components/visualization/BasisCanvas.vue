@@ -477,12 +477,6 @@ const firstPictureFade = useLayerFade(
     repaint,
 );
 
-/*
- * `view` is the stage's transform (zoom and pan included) for everything drawn
- * on the drawing itself; `base` is the outline's own fit, which the desktop
- * epicycle inset keeps, so the inset stays put while the drawing is zoomed or
- * the fit takes in the picture (FORTY-SIXTH H).
- */
 /**
  * The chain's cumulative positions at the clock's `t`, written into one buffer
  * the frames share (`chainAt` built a new array of every position each frame).
@@ -495,6 +489,12 @@ function chainNow(spectrum: Spectrum, terms: number): Float64Array {
     return chainAt(spectrum, anim.t, terms, { out: chainBuf });
 }
 
+/*
+ * `view` is the stage's transform (zoom and pan included) for everything drawn
+ * on the drawing itself; `base` is the outline's own fit, which the desktop
+ * epicycle inset keeps, so the inset stays put while the drawing is zoomed or
+ * the fit takes in the picture (FORTY-SIXTH H).
+ */
 function drawEpicycleFrame(
     s: CanvasSurface,
     data: typeof store.epicycleData & {},
