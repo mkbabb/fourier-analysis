@@ -394,11 +394,6 @@ article.paper-article {
 .hue-chip[data-state="on"] {
     background-color: color-mix(in srgb, var(--chip-hue) 12%, transparent);
     color: color-mix(in oklab, var(--chip-hue) 75%, var(--foreground));
-    /* O16 (glass's ownership answer, 14 Nov: the bold selected chip on
-       /equation is the site's): the hue and the tint say "chosen"; the label
-       keeps the body weight (Computer Modern has no semibold, so 600 drew
-       CMU Bold Extended, wider than its neighbours). */
-    font-weight: inherit;
 }
 .hue-chip[data-state="on"]:hover:not(:disabled) {
     background-color: color-mix(in srgb, var(--chip-hue) 16%, transparent);
