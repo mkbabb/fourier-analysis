@@ -21,15 +21,6 @@
             "expiry": "at glass 10.2.0 repin"
         },
         {
-            "test": "f-w14v-c3.spec.ts › X.F.W14V.c3 — the editor dock's leftovers › c3g — Smooth, Simplify and Reset keep glass's menu icon gap",
-            "spec": "f-w14v-c3.spec.ts",
-            "title": "c3g — Smooth, Simplify and Reset keep glass's menu icon gap",
-            "token": "MENU-ICON-GAP",
-            "o": "O-76",
-            "row": "MENU-ICON-GAP — the DropdownMenuItem icon gap (O-76 addendum 2026-09-25)",
-            "expiry": "at glass 10.2.0 repin"
-        },
-        {
             "test": "gallery-admin-a11y.spec.ts › X·F F.W4 — admin-mode a11y (G-F4-ADMIN-AXE) › admin banner: the stat cells are graded for the first time",
             "spec": "gallery-admin-a11y.spec.ts",
             "title": "G-F4-ADMIN-AXE\\) admin banner: the stat cells are graded for the first time",
