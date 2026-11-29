@@ -29,7 +29,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@mkbabb/glass-ui/collapsible";
-import { ChevronRight } from "@lucide/vue";
+import { ChevronDown, ChevronRight } from "@lucide/vue";
 import { computed } from "vue";
 
 defineOptions({ name: "PaperTocTree" });
@@ -142,7 +142,10 @@ function choose(node: PaperSectionData) {
                             class="toc-disclosure"
                             :aria-label="`Subsections of ${plainTitle(node)}`"
                         >
-                            <ChevronRight class="toc-disclosure-icon" />
+                            <span class="chevron-pair" aria-hidden="true">
+                                <ChevronRight class="toc-disclosure-icon" />
+                                <ChevronDown class="toc-disclosure-icon chevron-pair-turned" />
+                            </span>
                         </Button>
                     </CollapsibleTrigger>
                 </div>
@@ -296,14 +299,20 @@ function choose(node: PaperSectionData) {
     height: 0.875rem;
     transition: transform var(--duration-fast) var(--ease-standard);
 }
-.toc-disclosure[data-state="open"] .toc-disclosure-icon {
-    transform: rotate(90deg);
+@media (prefers-reduced-motion: no-preference) {
+    .toc-disclosure[data-state="open"] .toc-disclosure-icon {
+        transform: rotate(90deg);
+    }
 }
-/* Reduced motion: the disclosure still turns, on the shortest clock, never in
-   one frame (the dock's chevron rule). */
+/* Reduced motion: the disclosure never turns; its two glyphs cross-fade (the
+   dock's chevron rule). */
 @media (prefers-reduced-motion: reduce) {
     .toc-disclosure-icon {
-        transition-duration: var(--duration-instant);
+        transition: opacity var(--duration-fast) var(--ease-standard);
+    }
+    .toc-disclosure[data-state="open"] .toc-disclosure-icon:not(.chevron-pair-turned),
+    .toc-disclosure:not([data-state="open"]) .chevron-pair-turned {
+        opacity: 0;
     }
 }
 </style>

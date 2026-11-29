@@ -42,7 +42,7 @@ import { prefetchRoute, sectionHref } from "@/router";
 import DarkModeToggle from "./DarkModeToggle.vue";
 import FourierMark from "./FourierMark.vue";
 import UserSlugBar from "@/components/auth/UserSlugBar.vue";
-import { ChevronDown, Compass, ExternalLink, House, Info, SlidersHorizontal } from "@lucide/vue";
+import { ChevronDown, ChevronUp, Compass, ExternalLink, House, Info, SlidersHorizontal } from "@lucide/vue";
 import { HOME_PATH, sectionNav, type SectionTab } from "@/router/routes";
 import { useAuthStore } from "@/stores/auth";
 import { GlassDock, DockControl, DockSeparator } from "@mkbabb/glass-ui/dock";
@@ -662,7 +662,10 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
                             <span :key="shownLabel" class="nav-trigger-word">{{ navLabel }}</span>
                         </Transition>
                     </span>
-                    <ChevronDown class="nav-trigger-chevron" aria-hidden="true" />
+                    <span class="chevron-pair" aria-hidden="true">
+                        <ChevronDown class="nav-trigger-chevron" />
+                        <ChevronUp class="nav-trigger-chevron chevron-pair-turned" />
+                    </span>
                 </DockTrigger>
                 <DropdownMenuContent align="start">
                     <DropdownMenuItem
@@ -980,14 +983,21 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
    is MEASURED (`fitNavLabel`), not a 24rem breakpoint: the breakpoint held on
    darwin and was 2 px short at 390 on linux metrics. */
 
-.nav-trigger[data-state="open"] .nav-trigger-chevron {
-    transform: rotate(180deg);
+@media (prefers-reduced-motion: no-preference) {
+    .nav-trigger[data-state="open"] .nav-trigger-chevron {
+        transform: rotate(180deg);
+    }
 }
 
-/* Reduced motion: the chevron still turns, on the shortest clock, never in one frame. */
+/* Reduced motion: the chevron never turns; its two glyphs (`.chevron-pair`,
+   style.css) cross-fade, a fade and never movement. */
 @media (prefers-reduced-motion: reduce) {
     .nav-trigger-chevron {
-        transition-duration: var(--duration-instant);
+        transition: opacity var(--duration-fast) var(--ease-standard);
+    }
+    .nav-trigger[data-state="open"] .nav-trigger-chevron:not(.chevron-pair-turned),
+    .nav-trigger:not([data-state="open"]) .chevron-pair-turned {
+        opacity: 0;
     }
 }
 

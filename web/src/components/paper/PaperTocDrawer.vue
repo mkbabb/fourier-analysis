@@ -34,7 +34,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@mkbabb/glass-ui/collapsible";
-import { ArrowUpToLine, ChevronUp, PanelLeftClose, PanelLeftOpen } from "@lucide/vue";
+import { ArrowUpToLine, ChevronDown, ChevronUp, PanelLeftClose, PanelLeftOpen } from "@lucide/vue";
 import { nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from "vue";
 
 defineProps<{
@@ -150,7 +150,10 @@ function toggleDrawer() {
                                             class="sidebar-contents-toggle"
                                             aria-label="Contents"
                                         >
-                                            <ChevronUp class="contents-chevron" />
+                                            <span class="chevron-pair" aria-hidden="true">
+                                                <ChevronUp class="contents-chevron" />
+                                                <ChevronDown class="contents-chevron chevron-pair-turned" />
+                                            </span>
                                         </DockControl>
                                     </CollapsibleTrigger>
                                 </Tooltip>
@@ -414,20 +417,30 @@ function toggleDrawer() {
     transition: transform var(--duration-fast) var(--ease-standard);
 }
 
-/* The disclosure chevron turns with the Contents state (the dock sizes it).
-   Keyed on `aria-expanded`, not `data-state`: the Tooltip's own trigger
-   stamps `data-state` (its open/closed) on this same node and wins it. */
+/* The disclosure chevron turns with the Contents state. Keyed on
+   `aria-expanded`, not `data-state`: the Tooltip's own trigger stamps
+   `data-state` (its open/closed) on this same node and wins it. The glyphs sit
+   in their pair, not on the control, so they take the dock's glyph size here
+   (`.dock-icon-button > svg` reads only a child). */
 .contents-chevron {
+    width: var(--dock-icon-glyph, 1.25rem);
+    height: var(--dock-icon-glyph, 1.25rem);
     transition: transform var(--duration-normal) var(--ease-standard);
 }
-.sidebar-contents-toggle[aria-expanded="false"] .contents-chevron {
-    transform: rotate(180deg);
+@media (prefers-reduced-motion: no-preference) {
+    .sidebar-contents-toggle[aria-expanded="false"] .contents-chevron {
+        transform: rotate(180deg);
+    }
 }
-/* Reduced motion: the chevron still turns, on the shortest clock, never in
-   one frame (the dock's chevron rule). */
+/* Reduced motion: the chevron never turns; its two glyphs cross-fade (the
+   dock's chevron rule). */
 @media (prefers-reduced-motion: reduce) {
     .contents-chevron {
-        transition-duration: var(--duration-instant);
+        transition: opacity var(--duration-fast) var(--ease-standard);
+    }
+    .sidebar-contents-toggle[aria-expanded="false"] .contents-chevron:not(.chevron-pair-turned),
+    .sidebar-contents-toggle:not([aria-expanded="false"]) .chevron-pair-turned {
+        opacity: 0;
     }
 }
 

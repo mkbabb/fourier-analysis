@@ -131,7 +131,10 @@ watch(
                                     <span v-html="renderTitle(currentSection.title)" />
                                 </span>
                             </span>
-                            <ChevronDown class="floating-toc-chevron" />
+                            <span class="chevron-pair" aria-hidden="true">
+                                <ChevronDown class="floating-toc-chevron" />
+                                <ChevronUp class="floating-toc-chevron chevron-pair-turned" />
+                            </span>
                         </Button>
                     </PopoverTrigger>
                     <!-- X.F.W14V.au1 — A2-FO-L2-16 ⊕ L2-3: the plate is inset from
@@ -408,15 +411,21 @@ watch(
     transition: transform var(--duration-fast) var(--ease-standard);
 }
 
-.floating-toc-title-btn[data-state="open"] .floating-toc-chevron {
-    transform: rotate(180deg);
+@media (prefers-reduced-motion: no-preference) {
+    .floating-toc-title-btn[data-state="open"] .floating-toc-chevron {
+        transform: rotate(180deg);
+    }
 }
 
-/* Reduced motion: the chevron still turns, on the shortest clock, never in
-   one frame (the dock's chevron rule). */
+/* Reduced motion: the chevron never turns; its two glyphs cross-fade (the
+   dock's chevron rule). */
 @media (prefers-reduced-motion: reduce) {
     .floating-toc-chevron {
-        transition-duration: var(--duration-instant);
+        transition: opacity var(--duration-fast) var(--ease-standard);
+    }
+    .floating-toc-title-btn[data-state="open"] .floating-toc-chevron:not(.chevron-pair-turned),
+    .floating-toc-title-btn:not([data-state="open"]) .chevron-pair-turned {
+        opacity: 0;
     }
 }
 

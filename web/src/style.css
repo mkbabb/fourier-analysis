@@ -779,6 +779,37 @@ article.paper-article {
     }
 }
 
+/* A disclosure chevron that turns (the dock's Sections menu, the paper's
+   contents) is a pair of glyphs: the one that turns, then the turned state's
+   own glyph (`.chevron-pair-turned`). At normal motion only the first is
+   drawn, and it turns. Under reduced motion nothing turns (a fade, never
+   movement): the two sit in one place and cross-fade, and each component says
+   which state shows. The pair takes no press: the press is its control's. */
+.chevron-pair {
+    display: contents;
+}
+.chevron-pair > * {
+    flex: none;
+    pointer-events: none;
+}
+.chevron-pair > .chevron-pair-turned {
+    display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .chevron-pair {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        pointer-events: none;
+    }
+    .chevron-pair > * {
+        grid-area: 1 / 1;
+    }
+    .chevron-pair > .chevron-pair-turned {
+        display: block;
+    }
+}
+
 /* O16 X-a (owner, 13 Nov, cross-app): dragging on a visualization, a dock, a
    slider or any control never raises a text selection, on desktop or touch.
    Scoped to the controls and the drawing surfaces; prose, code, the equation's
