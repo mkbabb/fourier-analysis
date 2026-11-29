@@ -1,23 +1,24 @@
 import type { CanvasSurface } from "@/components/shared/canvas/useCanvasSetup";
 import type { ViewTransform } from "./types";
-import { viewKey } from "./trail";
+import { holdsView, viewKeyOf, type ViewKey } from "./trail";
 
 /** The outline in screen space per source array, valid while its view holds
  *  (LAST-TEN F-04: it was re-projected point by point every frame). */
-const cache = new WeakMap<number[], { key: string; closed: boolean; path: Path2D }>();
+const cache = new WeakMap<number[], { key: ViewKey; closed: boolean; path: Path2D }>();
+/** The outline's dash, one array for every frame. */
+const DASH = [5, 5];
 
 function outlinePath(view: ViewTransform, pathX: number[], pathY: number[], closePath: boolean): Path2D {
-    const key = viewKey(view);
     const hit = cache.get(pathX);
-    if (hit && hit.key === key && hit.closed === closePath) return hit.path;
+    if (hit && holdsView(hit.key, view) && hit.closed === closePath) return hit.path;
     const path = new Path2D();
     for (let i = 0; i < pathX.length; i++) {
-        const [sx, sy] = view.toScreen(pathX[i], pathY[i]);
+        const sx = view.screenX(pathX[i]), sy = view.screenY(pathY[i]);
         if (i === 0) path.moveTo(sx, sy);
         else path.lineTo(sx, sy);
     }
     if (closePath) path.closePath();
-    cache.set(pathX, { key, closed: closePath, path });
+    cache.set(pathX, { key: viewKeyOf(view), closed: closePath, path });
     return path;
 }
 
@@ -54,7 +55,7 @@ export function drawGhostPath(
     if (ink) ctx.strokeStyle = ink;
     ctx.globalAlpha = 0.72 * Math.min(1, alpha);
     ctx.lineWidth = 1.5;
-    ctx.setLineDash([5, 5]);
+    ctx.setLineDash(DASH);
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.stroke(outlinePath(view, pathX, pathY, closePath));

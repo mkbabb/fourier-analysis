@@ -108,6 +108,37 @@ test.describe("FORTY-SECOND B — the page's seats", () => {
         expect(seen.header).toEqual([]);
     });
 
+    test("the header's rules are the route's alone: a transition of another type (the theme flip) crosses the header with the page", async ({ page }) => {
+        await page.goto("/gallery");
+        await expect(page.locator(".app-header")).toBeVisible({ timeout: 30_000 });
+        await page.waitForTimeout(600);
+        /** At the transition's `ready`: the header's old image shown or not, and which header pseudos animate. */
+        const read = (types: string[]) =>
+            page.evaluate(async (types) => {
+                const vt = document.startViewTransition({ update: () => {}, types });
+                await vt.ready;
+                const html = document.documentElement;
+                const out = {
+                    oldDisplay: getComputedStyle(html, "::view-transition-old(app-header)").display,
+                    animated: document
+                        .getAnimations()
+                        .map((a) => (a.effect as KeyframeEffect | null)?.pseudoElement ?? "")
+                        .filter((p) => p.includes("app-header"))
+                        .sort(),
+                };
+                await vt.finished;
+                return out;
+            }, types);
+        const flip = await read(["theme"]);
+        expect(flip.oldDisplay, "the header's old image takes part in a theme flip").not.toBe("none");
+        expect(flip.animated, "the header's old and new images cross with the page").toEqual(
+            expect.arrayContaining(["::view-transition-new(app-header)", "::view-transition-old(app-header)"]),
+        );
+        const route = await read(["route"]);
+        expect(route.oldDisplay, "across a route change the old header is not shown").toBe("none");
+        expect(route.animated, "across a route change the header is the live dock").toEqual([]);
+    });
+
     test("one glyph size in the open dock", async ({ page }) => {
         await page.goto("/equation");
         await expect(page.locator(".eq-card .katex").first()).toBeVisible({ timeout: 30_000 });

@@ -1,22 +1,6 @@
 import { onUnmounted } from "vue";
-
-/**
- * X.F.W4 · SP-4 — `prefers-reduced-motion`, read LIVE at every call.
- *
- * ⊘ FR-AH-6 (*"one predicate, one home"*) — further copies live at
- * `useWorkspaceLoader.ts`, `composables/useFourierMorph.ts` and
- * `router/index.ts`. WHICH home survives is F.W5's rider; the predicate lives
- * with the clock it gates and every site carries this note, so the collapse is
- * one move whenever the ruling lands. It is a function, never a captured
- * boolean: the preference can change mid-session, and a value read once at
- * module scope is a gate that silently stops being one.
- */
-function prefersReducedMotion(): boolean {
-    return (
-        typeof window !== "undefined" &&
-        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
-    );
-}
+// `prefers-reduced-motion`, read live at every call from the page's one held query (the hover ease reads it each frame).
+import { prefersReducedMotion } from "@/lib/reducedMotion";
 
 export interface LabelHitRegion {
     key: string;

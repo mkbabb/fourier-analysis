@@ -72,6 +72,12 @@ const mousePos = ref<{ x: number; y: number } | null>(null);
 
 // ── Derived data ──
 const easedT = computed(() => easeInOutSine(t.value));
+/**
+ * The sweep's clock for the timeline, read inside the timeline's own render:
+ * the plot's template never reads `t`, so the sweep re-renders the timeline
+ * alone each frame, not the plot, its legend and its tooltip.
+ */
+const readT = () => t.value;
 const trigHarmonics = computed(() => groupTrigHarmonics(props.coefficients, props.nHarmonics));
 const dcTerm = computed(() => props.coefficients.find((c) => c.n === 0));
 const animDuration = computed(() => {
@@ -270,6 +276,24 @@ let lastFrame: {
     oyClosed: number[];
 } | null = null;
 let sumScratch = new Float64Array(0);
+/** Each harmonic's cursor, rewritten every frame (it was a new array per frame). */
+const cursorScratch: number[] = [];
+/** The harmonics' inks at rest and hovered, written once per harmonic count (a frame wrote one per harmonic). */
+let harmonicInks = { total: -1, rest: [] as string[], hover: [] as string[] };
+function inksFor(total: number) {
+    if (harmonicInks.total !== total) {
+        harmonicInks = {
+            total,
+            rest: Array.from({ length: total }, (_, i) => spectrumColor(i, total, 0.55)),
+            hover: Array.from({ length: total }, (_, i) => spectrumColor(i, total, 1.0)),
+        };
+    }
+    return harmonicInks;
+}
+/** The dashes, one array each for every frame. */
+const ORIGINAL_DASH = [6, 4];
+const FRONT_DASH = [3, 3];
+const NO_DASH: number[] = [];
 
 function draw() {
     const canvas = canvasRef.value;
@@ -323,7 +347,9 @@ function draw() {
 
     // Cursor indices — the one genuinely per-frame quantity.
     const eT = easedT.value;
-    const cursors = curves.map((_, hi) => Math.floor(harmonicProgress(hi, totalH, eT) * (N_POINTS - 1)));
+    const cursors = cursorScratch;
+    cursors.length = curves.length;
+    for (let hi = 0; hi < curves.length; hi++) cursors[hi] = Math.floor(harmonicProgress(hi, totalH, eT) * (N_POINTS - 1));
 
     // Sum curve (into a reused buffer: no per-frame array)
     const BLEND = 10;
@@ -351,10 +377,12 @@ function draw() {
     // reaches domB while the partial-sum grid stops one sample short by convention.
     const minX = ox[0], maxX = domB;
     const plotW = w - PAD.left - PAD.right, plotH = h - PAD.top - PAD.bottom;
-    const toScreen = (xv: number, yv: number): [number, number] => [
-        PAD.left + ((xv - minX) / (maxX - minX)) * plotW,
-        PAD.top + (1 - (yv - minY) / (maxY - minY)) * plotH,
-    ];
+    // One axis at a time in the loops below (a pair per plotted point was most
+    // of a frame's allocation: about 6,000 a frame); the pair for the grid and
+    // the hover's hit test.
+    const sX = (xv: number) => PAD.left + ((xv - minX) / (maxX - minX)) * plotW;
+    const sY = (yv: number) => PAD.top + (1 - (yv - minY) / (maxY - minY)) * plotH;
+    const toScreen = (xv: number, yv: number): [number, number] => [sX(xv), sY(yv)];
 
     // Grid
     drawPlotGrid(ctx, w, h, PAD, minX, maxX, minY, maxY, toScreen, ink);
@@ -367,30 +395,32 @@ function draw() {
     ctx.strokeStyle = ink;
     ctx.globalAlpha = (isOrigHov ? 1 : 0.85) * layerAlpha.orig;
     ctx.lineWidth = isOrigHov ? 3.5 : 2.5;
-    ctx.setLineDash([6, 4]);
+    ctx.setLineDash(ORIGINAL_DASH);
     ctx.beginPath();
     for (let i = 0; i < oxClosed.length; i++) {
-        const pt = toScreen(oxClosed[i], oyClosed[i]);
-        if (i === 0) ctx.moveTo(pt[0], pt[1]);
-        else ctx.lineTo(pt[0], pt[1]);
+        if (i === 0) ctx.moveTo(sX(oxClosed[i]), sY(oyClosed[i]));
+        else ctx.lineTo(sX(oxClosed[i]), sY(oyClosed[i]));
     }
     ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.setLineDash(NO_DASH);
     ctx.globalAlpha = 1;
 
     // Individual harmonics
     ctx.globalAlpha = layerAlpha.harm;
+    const inks = inksFor(totalH);
+    const hovered = hoveredCurve.value;
+    const hoveredHarmonic = hovered?.startsWith("h-") ? Number(hovered.slice(2)) : -1;
     for (let hi = 0; hi < totalH; hi++) {
         if (cursors[hi] < 3 || layerAlpha.harm === 0) continue;
-        const isHov = hoveredCurve.value === `h-${hi}`;
-        ctx.strokeStyle = spectrumColor(hi, totalH, isHov ? 1.0 : 0.55);
+        const isHov = hi === hoveredHarmonic;
+        ctx.strokeStyle = isHov ? inks.hover[hi]! : inks.rest[hi]!;
         ctx.lineWidth = isHov ? 3.5 : 2.5;
         ctx.beginPath();
         const end = Math.min(cursors[hi] + 1, N_POINTS);
+        const curve = curves[hi];
         for (let i = 0; i < end; i++) {
-            const pt = toScreen(xGrid[i], curves[hi][i]);
-            if (i === 0) ctx.moveTo(pt[0], pt[1]);
-            else ctx.lineTo(pt[0], pt[1]);
+            if (i === 0) ctx.moveTo(sX(xGrid[i]), sY(curve[i]));
+            else ctx.lineTo(sX(xGrid[i]), sY(curve[i]));
         }
         ctx.stroke();
     }
@@ -402,9 +432,8 @@ function draw() {
     applyGoldenStroke(ctx, { hovered: hoveredCurve.value === "sum", baseWidth: 5, hoverWidth: 7 });
     ctx.beginPath();
     for (let i = 0; i < N_POINTS; i++) {
-        const pt = toScreen(xGrid[i], sumY[i]);
-        if (i === 0) ctx.moveTo(pt[0], pt[1]);
-        else ctx.lineTo(pt[0], pt[1]);
+        if (i === 0) ctx.moveTo(sX(xGrid[i]), sY(sumY[i]));
+        else ctx.lineTo(sX(xGrid[i]), sY(sumY[i]));
     }
     ctx.stroke();
     ctx.restore();
@@ -416,12 +445,12 @@ function draw() {
         let front = -1;
         for (const c of cursors) if (c > 0 && c < N_POINTS - 1 && c > front) front = c;
         if (front >= 0) {
-            const [fx] = toScreen(xGrid[front], minY);
+            const fx = sX(xGrid[front]);
             ctx.save();
             ctx.strokeStyle = ink;
             ctx.globalAlpha = 0.45;
             ctx.lineWidth = 1;
-            ctx.setLineDash([3, 3]);
+            ctx.setLineDash(FRONT_DASH);
             ctx.beginPath();
             ctx.moveTo(fx, PAD.top);
             ctx.lineTo(fx, h - PAD.bottom);
@@ -798,7 +827,7 @@ onUnmounted(() => {
 
     <!-- Timeline -->
     <ConvergenceTimeline
-        :t="t"
+        :at="readT"
         :playing="playing"
         :active-count="activeCount"
         :total-harmonics="trigHarmonics.length"

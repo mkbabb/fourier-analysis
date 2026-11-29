@@ -15,8 +15,9 @@
  *    Fullscreen, Export frame) | Edit.
  *  · `plate` (a phone held upright): the plate inside the gutter. The scrub,
  *    then seven seats: Play | Picture, Outline, More | the rate, the easing |
- *    Edit. More holds the rest in three groups: the drawn layers; what the
- *    stage shows; what leaves the page.
+ *    Edit. More holds rows only, in four groups: the picture's strength; the
+ *    drawn layers; what the stage shows; what leaves the page. The strength's
+ *    slider has a seat of its own on a phone (below).
  *  · `strip` (a short landscape stage, a phone held sideways): the plate's
  *    scrub and seats in a card standing on the stage's trailing edge. There
  *    the drawing is bound by the stage's height, so the box beside the card
@@ -31,7 +32,7 @@
  * covers the app dock, a desk shows them as seats here. The host renders them
  * through the `page-tools` slot (`WorkspaceTools`).
  */
-import { computed, h } from "vue";
+import { computed, h, ref, useTemplateRef } from "vue";
 import { createReusableTemplate } from "@vueuse/core";
 import {
     CircleDashed,
@@ -51,6 +52,8 @@ import {
 import { useAnimationStore } from "@/stores/animation";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useAuthStore } from "@/stores/auth";
+import { useJobMeasure } from "@/composables/useJobMeasure";
+import { jobStageLabel } from "@/lib/jobProgress";
 import { Tooltip } from "@/components/ui/tooltip";
 import { GlassDock, DockControl } from "@mkbabb/glass-ui/dock";
 import { DockTrigger } from "@mkbabb/glass-ui/dock-trigger";
@@ -62,6 +65,7 @@ import {
     DropdownMenuSeparator,
 } from "@mkbabb/glass-ui/menu";
 import { EasingCurve } from "@mkbabb/glass-ui/easing";
+import { Popover, PopoverContent, type PopoverVirtualElement } from "@mkbabb/glass-ui/popover";
 import { Progress } from "@mkbabb/glass-ui/progress";
 import { Slider } from "@mkbabb/glass-ui/slider";
 import { WASH_DEFAULT, WASH_MAX, WASH_MIN } from "./lib/workspace-query";
@@ -124,16 +128,68 @@ function keepFocusForSignIn(e: Event) {
     if (auth.signInRequested) e.preventDefault();
 }
 
+/*
+ * The picture's strength on a phone (O48 follow-up G-1: the menu that held its
+ * slider covered most of the stage the slider previews, 517 of 750 px at
+ * 390x844). More keeps rows only; its first row names the strength with its
+ * value, and choosing it opens the slider's own seat: a glass popover one row
+ * tall standing on the plate's top edge, so the stage above stays in
+ * view while the hand tunes it. The menu leaves before the popover arrives
+ * (the popover opens on the menu's close, which keeps the focus for it), and
+ * the popover gives the focus back to More when it closes.
+ */
+const strengthOpen = ref(false);
+let strengthAsked = false;
+const layersTrigger = useTemplateRef<{ $el: HTMLElement }>("layersTrigger");
+const plate = useTemplateRef<HTMLElement>("plate");
+/**
+ * The plate's top edge, across the plate: the popover stands on it, its end
+ * at the plate's end, so it never reaches past the stage (sideways, the plate
+ * is a card at the stage's trailing edge).
+ */
+const strengthAnchor: PopoverVirtualElement = {
+    getBoundingClientRect() {
+        const r = plate.value?.getBoundingClientRect();
+        const x = r?.left ?? 0;
+        const y = r?.top ?? 0;
+        const width = r?.width ?? 0;
+        return { x, y, width, height: 0, top: y, bottom: y, left: x, right: x + width };
+    },
+};
+function askStrength() {
+    strengthAsked = true;
+}
+function onMenuClosed(e: Event) {
+    keepFocusForSignIn(e);
+    if (!strengthAsked) return;
+    strengthAsked = false;
+    e.preventDefault();
+    strengthOpen.value = true;
+}
+function onStrengthClosed(e: Event) {
+    e.preventDefault();
+    layersTrigger.value?.$el?.focus({ preventScroll: true });
+}
+
 /** There is a drawing to act on: until then every seat is present and disabled. */
 const ready = computed(() => !!store.epicycleData || !!store.basesData);
 
 /**
- * A first upload: the plate stands from the drop under the file's own picture
- * (the host's `stageDock`), and the scrub's row holds the upload's one busy
- * mark, glass's indeterminate bar on the track's own line, with no words. When
- * the upload lands the bar gives the row back to the scrub.
+ * A first compute: the plate stands from the drop under the file's own picture
+ * (the host's `stageDock`), and until there is a drawing the scrub's row holds
+ * the compute's one measure, glass's bar on the track's own line, with no
+ * words (FORTY-SIXTH G, FORTY-EIGHTH: the timeline stood empty at its start).
+ * It is indeterminate while the file uploads and the job waits for a worker,
+ * then the job's fraction (`useJobMeasure`: eased to each report, creeping
+ * between them). When the drawing lands the bar runs on to full and then gives
+ * the row back to the scrub, which plays from its start. It is the job's one
+ * measure: the top dock's rim no longer carries it.
  */
-const firstUpload = computed(() => store.uploading && !store.imageMeta);
+const firstCompute = computed(() => !ready.value && (store.uploading || store.computing));
+const measure = useJobMeasure(() => store.job, () => firstCompute.value && !store.uploading, () => ready.value);
+/** The row holds the measure until it has run on to full (a leaving bar is frozen: it must fill while it stands). */
+const measuring = computed(() => firstCompute.value || (measure.value !== null && measure.value < 1));
+const measureName = computed(() => (store.uploading ? "Uploading the image" : jobStageLabel(store.job)));
 
 const isEpicycleOnly = computed(() =>
     props.activeBases.includes("fourier-epicycles") && props.activeBases.length === 1,
@@ -161,18 +217,30 @@ const caretLabel = computed(() =>
  * scope of its own, so the clock re-renders the node that displays it and not
  * the dock's whole tree. The scrub (X.F.W3 `.a`): `t` is continuous, one arrow
  * key moves 1 %.
+ *
+ * The scrub shows the clock at its step (the timeline rounds to it), so it is
+ * handed the clock at that step: the readout renders when what it shows moves,
+ * about five times a second on a 20 s drawing, not on every frame. The canvas
+ * keeps the continuous `t`. Its props are the same functions every render, so
+ * the slider under it is not rebuilt between steps.
  */
+const TIMELINE_STEP = 0.01;
+const timelineT = computed(() => Math.round(anim.t / TIMELINE_STEP) * TIMELINE_STEP);
+const timelineValueText = () => caretLabel.value;
+const onTimelineSeek = (next: number) => anim.seek(next);
+const onTimelineScrubStart = () => anim.startScrub();
+const onTimelineScrubEnd = () => anim.endScrub();
 const TimelineReadout = () =>
     h(FourierTimeline, {
-        modelValue: anim.t,
+        modelValue: timelineT.value,
         accessibleName: "Timeline",
         label: caretLabel.value,
-        step: 0.01,
+        step: TIMELINE_STEP,
         disabled: !ready.value,
-        valueText: () => caretLabel.value,
-        "onUpdate:modelValue": (next: number) => anim.seek(next),
-        onScrubStart: () => anim.startScrub(),
-        onScrubEnd: () => anim.endScrub(),
+        valueText: timelineValueText,
+        "onUpdate:modelValue": onTimelineSeek,
+        onScrubStart: onTimelineScrubStart,
+        onScrubEnd: onTimelineScrubEnd,
     });
 
 const LAYER_SEATS = [
@@ -307,7 +375,6 @@ function onWashCommit(v: number[]) {
             />
             <span class="strength-value" aria-hidden="true">{{ wash }}%</span>
         </div>
-        <DropdownMenuSeparator />
     </DefineStrength>
 
     <!-- The takeover's way out, a seat in every form while it is up. -->
@@ -330,12 +397,12 @@ function onWashCommit(v: number[]) {
         fit-content
         aria-label="Stage controls"
     >
-        <div class="card-face">
-            <div class="card-scrub" :data-busy="firstUpload || undefined">
+        <div ref="plate" class="card-face">
+            <div class="card-scrub" :data-busy="measuring || undefined">
                 <TimelineReadout />
                 <Transition name="scrub-busy">
-                    <div v-if="firstUpload" class="scrub-busy">
-                        <Progress :model-value="null" size="sm" aria-label="Uploading the image" />
+                    <div v-if="measuring" class="scrub-busy" data-job-measure>
+                        <Progress :model-value="measure" :max="1" size="sm" :aria-label="measureName" />
                     </div>
                 </Transition>
             </div>
@@ -353,12 +420,17 @@ function onWashCommit(v: number[]) {
                     <ReuseLayer :seat="LAYER_SEATS[0]" />
                     <ReuseLayer :seat="LAYER_SEATS[1]" />
                     <DropdownMenu :modal="false">
-                        <DockTrigger for="dropdown" aria-label="Layers and more" :disabled="!ready">
+                        <DockTrigger ref="layersTrigger" for="dropdown" aria-label="Layers and more" :disabled="!ready">
                             <Ellipsis class="stage-glyph" aria-hidden="true" />
                         </DockTrigger>
-                        <DropdownMenuContent class="menu-popup" side="top" :side-offset="8" align="end" @close-auto-focus="keepFocusForSignIn">
+                        <DropdownMenuContent class="menu-popup" side="top" :side-offset="8" align="end" @close-auto-focus="onMenuClosed">
                             <div class="menu-sections">
-                                <ReuseStrength />
+                                <DropdownMenuItem class="strength-item" @select="askStrength">
+                                    <ImageIcon aria-hidden="true" />
+                                    <span>Picture strength</span>
+                                    <span class="strength-item-value">{{ wash }}%</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
                                 <DropdownMenuCheckboxItem :model-value="layers.line" @select="keepOpen" @update:model-value="emit('toggleLayer', 'line')">
                                     <Spline aria-hidden="true" />
                                     <span>Line</span>
@@ -396,6 +468,19 @@ function onWashCommit(v: number[]) {
                             </div>
                         </DropdownMenuContent>
                     </DropdownMenu>
+                    <Popover v-model:open="strengthOpen">
+                        <PopoverContent
+                            :reference="strengthAnchor"
+                            side="top"
+                            align="end"
+                            :side-offset="8"
+                            class="strength-popover"
+                            aria-label="Picture strength"
+                            @close-auto-focus="onStrengthClosed"
+                        >
+                            <ReuseStrength />
+                        </PopoverContent>
+                    </Popover>
                 </div>
                 <div class="seat-group">
                     <ReuseSpeed />
@@ -407,6 +492,7 @@ function onWashCommit(v: number[]) {
                         <DropdownMenuContent class="menu-popup" side="top" :side-offset="8" align="end">
                             <div class="menu-sections">
                                 <ReuseStrength />
+                                <DropdownMenuSeparator />
                                 <DropdownMenuCheckboxItem :model-value="justThePicture" @select="keepOpen" @update:model-value="emit('justThePicture')">
                                     <Focus aria-hidden="true" />
                                     <span>Just the picture</span>
@@ -479,14 +565,17 @@ function onWashCommit(v: number[]) {
     display: flex;
     position: relative;
 }
-/* A first upload's bar lies on the track's line (the timeline row's own
-   inline padding), and the scrub stands back under it until the upload lands.
-   Neither changes the row's height, so the plate never moves the picture. */
+/* A first compute's measure lies on the track's line (the timeline row's own
+   inline padding), and the scrub stands back under it until the drawing lands.
+   Neither changes the row's height, so the plate never moves the picture. On
+   the landing the bar runs on to full (`useJobMeasure`), then it and the scrub
+   cross. */
 .card-scrub :deep(.timeline-row) {
-    transition: opacity 120ms var(--ease-standard);
+    transition: opacity 160ms var(--ease-standard);
 }
 .card-scrub[data-busy] :deep(.timeline-row) {
     opacity: 0;
+    transition: opacity 120ms var(--ease-standard);
 }
 .scrub-busy {
     position: absolute;
@@ -495,12 +584,15 @@ function onWashCommit(v: number[]) {
     display: flex;
     align-items: center;
     pointer-events: none;
+    /* The measure fills in the timeline's own amber (`FourierTimeline`), on
+       the line where the drawing will play: one fill, one hue. */
+    --progress-fill: var(--viz-amber);
 }
 .scrub-busy-enter-active {
     transition: opacity 160ms var(--ease-standard);
 }
 .scrub-busy-leave-active {
-    transition: opacity 120ms var(--ease-standard);
+    transition: opacity 160ms var(--ease-standard);
 }
 .scrub-busy-enter-from,
 .scrub-busy-leave-to {
@@ -593,6 +685,12 @@ function onWashCommit(v: number[]) {
     text-align: end;
     font-variant-numeric: tabular-nums;
     font-size: var(--type-small, 0.9375rem);
+}
+/* The phone's strength row in More: the value set in at the row's end. */
+.strength-item-value {
+    margin-inline-start: auto;
+    padding-inline-start: 1rem;
+    font-variant-numeric: tabular-nums;
 }
 </style>
 
