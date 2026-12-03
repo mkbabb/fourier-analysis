@@ -6,11 +6,17 @@ export const TRAIL_RESOLUTION = 1200;
 /** The largest advance of t one played tick makes; a larger jump is a seek. */
 const MAX_TICK_STEP = 0.05;
 
-/** A key for a view's screen mapping: the cached paths are valid while it holds. */
-export function viewKey(view: ViewTransform): string {
-    const [x0, y0] = view.toScreen(0, 0);
-    const [x1, y1] = view.toScreen(1, 1);
-    return `${x0},${y0},${x1},${y1}`;
+/**
+ * A view's screen mapping as four numbers (where 0 and 1 land on each axis):
+ * the cached paths are valid while it holds. Read every frame, it compares
+ * numbers and builds nothing; a key is written only when a path is rebuilt.
+ */
+export type ViewKey = [number, number, number, number];
+export function viewKeyOf(view: ViewTransform): ViewKey {
+    return [view.screenX(0), view.screenY(0), view.screenX(1), view.screenY(1)];
+}
+export function holdsView(key: ViewKey | null, view: ViewTransform): boolean {
+    return !!key && key[0] === view.screenX(0) && key[1] === view.screenY(0) && key[2] === view.screenX(1) && key[3] === view.screenY(1);
 }
 
 export class TrailManager {
@@ -29,11 +35,12 @@ export class TrailManager {
      */
     private hi = -1;
     /** The tip, drawn as the trail's last point while it leads the prefix. */
-    private tip: [number, number] = [0, 0];
+    private tipX = 0;
+    private tipY = 0;
     private tipLeads = false;
     /** The prefix in screen space, extended as `hi` grows, rebuilt when the view changes. */
     private path: Path2D | null = null;
-    private pathKey = "";
+    private pathKey: ViewKey | null = null;
     private pathHi = -1;
 
     /** The last index of the precomputed path the drawn line reaches. */
@@ -86,7 +93,8 @@ export class TrailManager {
         if (this.preX && this.preY) {
             const idx = Math.min(Math.floor(t * TRAIL_RESOLUTION), TRAIL_RESOLUTION);
             this.hi = idx;
-            this.tip = [tipX, tipY];
+            this.tipX = tipX;
+            this.tipY = tipY;
             this.tipLeads = idx < TRAIL_RESOLUTION;
             this.lastT = t;
             return;
@@ -116,14 +124,13 @@ export class TrailManager {
     /** The precomputed prefix [0, hi] in screen space, cached across frames. */
     private prefixPath(view: ViewTransform): Path2D {
         const preX = this.preX!, preY = this.preY!;
-        const key = viewKey(view);
-        if (!this.path || key !== this.pathKey || this.hi < this.pathHi) {
+        if (!this.path || !holdsView(this.pathKey, view) || this.hi < this.pathHi) {
             this.path = new Path2D();
-            this.pathKey = key;
+            this.pathKey = viewKeyOf(view);
             this.pathHi = -1;
         }
         for (let i = this.pathHi + 1; i <= this.hi; i++) {
-            const [sx, sy] = view.toScreen(preX[i], preY[i]);
+            const sx = view.screenX(preX[i]), sy = view.screenY(preY[i]);
             if (i === 0) this.path.moveTo(sx, sy);
             else this.path.lineTo(sx, sy);
         }
@@ -135,7 +142,7 @@ export class TrailManager {
     draw(surface: CanvasSurface, view: ViewTransform, color: string, alpha = 1): void {
         if (alpha <= 0) return;
         const { ctx } = surface;
-        const { toScreen } = view;
+        const { screenX, screenY } = view;
         ctx.strokeStyle = color;
         ctx.lineWidth = 3.5;
         ctx.globalAlpha = 0.9 * Math.min(1, alpha);
@@ -147,8 +154,7 @@ export class TrailManager {
             let path = this.prefixPath(view);
             if (this.tipLeads) {
                 path = new Path2D(path);
-                const [tx, ty] = toScreen(this.tip[0], this.tip[1]);
-                path.lineTo(tx, ty);
+                path.lineTo(screenX(this.tipX), screenY(this.tipY));
             }
             ctx.stroke(path);
             ctx.globalAlpha = 1;
@@ -157,12 +163,8 @@ export class TrailManager {
 
         if (this.x.length <= 1) { ctx.globalAlpha = 1; return; }
         ctx.beginPath();
-        const [sx0, sy0] = toScreen(this.x[0], this.y[0]);
-        ctx.moveTo(sx0, sy0);
-        for (let i = 1; i < this.x.length; i++) {
-            const [sx, sy] = toScreen(this.x[i], this.y[i]);
-            ctx.lineTo(sx, sy);
-        }
+        ctx.moveTo(screenX(this.x[0]), screenY(this.y[0]));
+        for (let i = 1; i < this.x.length; i++) ctx.lineTo(screenX(this.x[i]), screenY(this.y[i]));
         ctx.stroke();
         ctx.globalAlpha = 1;
     }

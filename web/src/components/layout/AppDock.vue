@@ -1045,15 +1045,30 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
      or doubled. The group is not animated either: the browser gives every
      named group a 250 ms move from the old box to the new, which here would
      stretch the dock's picture whenever its width changes with the route; the
-     group takes the live dock's box instead, and the dock's own width glides. -->
+     group takes the live dock's box instead, and the dock's own width glides.
+     These hold for a route change only (the router's transitions are typed
+     `route`): a transition of any other type, glass's theme flip, crosses the
+     header with the rest of the page. An engine without transition types
+     cannot tell the two apart and keeps the route rules for every transition. -->
 <style>
-::view-transition-group(app-header) {
+html:active-view-transition-type(route)::view-transition-group(app-header) {
     animation: none;
 }
-::view-transition-old(app-header) {
+html:active-view-transition-type(route)::view-transition-old(app-header) {
     display: none;
 }
-::view-transition-new(app-header) {
+html:active-view-transition-type(route)::view-transition-new(app-header) {
     animation: none;
+}
+@supports not selector(:active-view-transition-type(route)) {
+    ::view-transition-group(app-header) {
+        animation: none;
+    }
+    ::view-transition-old(app-header) {
+        display: none;
+    }
+    ::view-transition-new(app-header) {
+        animation: none;
+    }
 }
 </style>

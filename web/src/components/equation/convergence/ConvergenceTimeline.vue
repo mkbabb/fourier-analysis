@@ -25,7 +25,8 @@ import { Pause, Play } from "@lucide/vue";
 import FourierTimeline from "@/components/shared/FourierTimeline.vue";
 
 const props = defineProps<{
-    t: number;
+    /** The sweep's position, read here so the clock re-renders this row and not the plot above it. */
+    at: () => number;
     playing: boolean;
     activeCount: number;
     totalHarmonics: number;
@@ -96,7 +97,7 @@ const harmonicValueText = (): string =>
         <div class="timeline-track-wrap">
             <FourierTimeline
                 class="convergence-timeline"
-                :model-value="t"
+                :model-value="at()"
                 :step="STEP"
                 accessible-name="Convergence sweep position"
                 :value-text="harmonicValueText"

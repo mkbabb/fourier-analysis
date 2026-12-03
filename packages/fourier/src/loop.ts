@@ -37,7 +37,9 @@ export function frameLoop(
             last = -1;
             return;
         }
-        if (runnable()) raf = requestAnimationFrame(frame);
+        // A tick may start the loop again (a new shape dealt mid-frame), which has
+        // already asked for the next frame: one callback per frame, never two chains.
+        if (runnable() && !raf) raf = requestAnimationFrame(frame);
     };
     const sync = () => {
         if (runnable()) {

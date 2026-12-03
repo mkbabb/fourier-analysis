@@ -176,7 +176,20 @@ function readInks(): { amber: Rgb; ink: Rgb } {
     return { amber: rgbOf(cs.getPropertyValue("--viz-amber").trim(), amber), ink: rgbOf(cs.getPropertyValue("--foreground").trim(), ink) };
 }
 const mix = (a: Rgb, b: Rgb, s: number): Rgb => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s];
-const css = (c: Rgb, alpha: number) => `rgba(${c[0] | 0}, ${c[1] | 0}, ${c[2] | 0}, ${alpha})`;
+/**
+ * An ink at an alpha as the canvas takes it. A frame strokes the same few
+ * (the line's 26 steps, the chain's two inks), so each is written once per ink
+ * and kept; a new ink (a theme crossing) starts a new set, and a set that grows
+ * past a frame's worth (a fading alpha) starts again.
+ */
+const inkStrings = new WeakMap<Rgb, Map<number, string>>();
+function css(c: Rgb, alpha: number): string {
+    let byAlpha = inkStrings.get(c);
+    if (!byAlpha || byAlpha.size > 96) inkStrings.set(c, (byAlpha = new Map()));
+    let s = byAlpha.get(alpha);
+    if (s === undefined) byAlpha.set(alpha, (s = `rgba(${c[0] | 0}, ${c[1] | 0}, ${c[2] | 0}, ${alpha})`));
+    return s;
+}
 
 function size(): void {
     const el = canvas.value;
@@ -248,19 +261,16 @@ const bandNow = () => Math.max(Math.ceil(level), pull ? PULL_BAND : 0);
 
 function strokeArc(ctx: CanvasRenderingContext2D, from: number, to: number, alpha: number, color: Rgb): void {
     // The curve's samples between parameters `from` and `to` (turns, from < to).
+    // Each sample read in place (a pair per sample made the line a frame's largest allocation).
     ctx.strokeStyle = css(color, alpha);
     ctx.beginPath();
     const j0 = Math.ceil(from * M);
     const j1 = Math.floor(to * M);
-    const at = (j: number) => {
-        const i = ((j % M) + M) % M;
-        return [sx(pts[2 * i]!), sy(pts[2 * i + 1]!)] as const;
-    };
-    const first = at(j0);
-    ctx.moveTo(first[0], first[1]);
+    const i0 = ((j0 % M) + M) % M;
+    ctx.moveTo(sx(pts[2 * i0]!), sy(pts[2 * i0 + 1]!));
     for (let j = j0 + 1; j <= j1; j++) {
-        const p = at(j);
-        ctx.lineTo(p[0], p[1]);
+        const i = ((j % M) + M) % M;
+        ctx.lineTo(sx(pts[2 * i]!), sy(pts[2 * i + 1]!));
     }
     ctx.stroke();
 }
