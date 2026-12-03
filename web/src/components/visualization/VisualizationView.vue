@@ -1353,7 +1353,7 @@ provide(IMAGE_UPLOAD_KEY, { openPicker: openFilePicker, isDragging: globalDraggi
    the card fades in with its content when the image lands. The sheet form
    stacks the aside under the stage, so there it takes no box until then. */
 :deep(.viz-configurator > [data-slot="configurator"] > .configurator-aside) {
-    transition: opacity var(--spring-panel-duration) var(--ease-out);
+    transition: opacity calc(0.45s * var(--motion-tempo)) var(--ease-out);
 }
 [data-sidebar="reserved"] > :deep(.viz-configurator > [data-slot="configurator"] > .configurator-aside) {
     opacity: 0;
@@ -1362,7 +1362,7 @@ provide(IMAGE_UPLOAD_KEY, { openPicker: openFilePicker, isDragging: globalDraggi
     display: none;
 }
 .viz-sidebar-enter-active {
-    transition: opacity var(--spring-panel-duration) var(--ease-out),
+    transition: opacity calc(0.45s * var(--motion-tempo)) var(--ease-out),
                 transform var(--spring-panel-duration) var(--spring-panel);
 }
 .viz-sidebar-leave-active {

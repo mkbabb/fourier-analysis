@@ -245,7 +245,7 @@ const AmplitudeReadout = defineComponent({
    LAST-TEN F-26: rows enter on the presentation spring and leave on the
    ease-out exit clock (they were 300 / 200 ms on the standard bezier). */
 .coeff-list-enter-active {
-    transition: opacity var(--spring-present-duration) var(--ease-out), transform var(--spring-present-duration) var(--spring-present);
+    transition: opacity calc(var(--duration-fast) * var(--motion-tempo)) var(--ease-out), transform var(--spring-present-duration) var(--spring-present);
 }
 .coeff-list-leave-active {
     transition: opacity var(--spring-present-exit-duration) var(--ease-out), transform var(--spring-present-exit-duration) var(--ease-out);

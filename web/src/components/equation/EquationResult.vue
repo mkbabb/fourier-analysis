@@ -256,7 +256,7 @@ async function copyLatex() {
 .icon-swap-enter-active,
 .icon-swap-leave-active {
     /* LAST-TEN F-27: the small-state clock (it was 150 ms `ease`). */
-    transition: opacity var(--duration-control) var(--ease-out), transform var(--duration-control) var(--spring-press);
+    transition: opacity var(--duration-control) var(--ease-out), transform var(--duration-control) var(--ease-standard);
 }
 .icon-swap-enter-from { opacity: 0; transform: scale(0.8); }
 .icon-swap-leave-to { opacity: 0; transform: scale(0.8); }

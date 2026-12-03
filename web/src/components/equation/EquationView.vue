@@ -1051,7 +1051,7 @@ watchDebounced(
     border-radius: var(--radius-xs);
     padding: 0 2px;
     /* LAST-TEN F-27: the small-state clock on the press spring. */
-    transition: color var(--duration-control) var(--spring-press), background-color var(--duration-control) var(--spring-press);
+    transition: color var(--spring-press-duration) var(--spring-press), background-color var(--spring-press-duration) var(--spring-press);
 }
 .eq-card :deep(.eq-coeff:hover) {
     color: var(--viz-amber) !important;

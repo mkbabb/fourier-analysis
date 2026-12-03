@@ -106,7 +106,7 @@ const emit = defineEmits<{
     @apply flex items-center gap-2.5 px-2 py-1 rounded cursor-default;
     /* LAST-TEN F-27: the small-state clock (it was 100 ms `ease`). */
     transition:
-        background-color var(--duration-control) var(--spring-press),
+        background-color var(--spring-press-duration) var(--spring-press),
         opacity var(--duration-normal) var(--ease-standard);
 }
 /* A layer the stage dock hides dims its rows with it, on a fade. */

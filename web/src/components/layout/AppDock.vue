@@ -846,7 +846,7 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
     flex: none;
     margin-inline-start: calc(-1 * var(--dock-layer-gap, 0.375rem));
     overflow-x: clip;
-    transition: inline-size var(--duration-slow) var(--spring-dock);
+    transition: inline-size var(--duration-slow) var(--ease-standard);
 }
 .page-seats {
     display: flex;
