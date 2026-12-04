@@ -394,11 +394,6 @@ article.paper-article {
 .hue-chip[data-state="on"] {
     background-color: color-mix(in srgb, var(--chip-hue) 12%, transparent);
     color: color-mix(in oklab, var(--chip-hue) 75%, var(--foreground));
-    /* O16 (glass's ownership answer, 14 Nov: the bold selected chip on
-       /equation is the site's): the hue and the tint say "chosen"; the label
-       keeps the body weight (Computer Modern has no semibold, so 600 drew
-       CMU Bold Extended, wider than its neighbours). */
-    font-weight: inherit;
 }
 .hue-chip[data-state="on"]:hover:not(:disabled) {
     background-color: color-mix(in srgb, var(--chip-hue) 16%, transparent);
@@ -746,11 +741,13 @@ article.paper-article {
 
    The canon lives here because a Transition class is global by nature — the
    element carries the scope attribute, so an unscoped rule matches it without
-   a scope selector. The three remaining scoped copies are MORE specific
-   (`[data-v-*]` adds one attribute selector) and therefore keep winning inside
-   their own files until their owners retire them: this canon changes nothing
-   there, which is exactly why it is safe to publish from one unit. Named as
-   residue, not swept. */
+   a scope selector. A scoped copy is MORE specific (`[data-v-*]` adds one
+   attribute selector) and wins inside its own file, this arm included. One
+   remains, `PaperView.vue`'s (its own clocks and a longer travel), with its
+   own reduced-motion arm. The equation's and the visualizer's copies, which
+   matched this canon, are retired, and so is the contour settings' copy, which
+   the visualizer's always outranked (glass 11.1.1 no longer stills a site's
+   own transitions, so a copy without the arm would travel under reduced motion). */
 .slide-down-enter-active {
     transition:
         opacity 0.3s var(--ease-standard),
@@ -779,6 +776,37 @@ article.paper-article {
     .slide-down-enter-from,
     .slide-down-leave-to {
         transform: none;
+    }
+}
+
+/* A disclosure chevron that turns (the dock's Sections menu, the paper's
+   contents) is a pair of glyphs: the one that turns, then the turned state's
+   own glyph (`.chevron-pair-turned`). At normal motion only the first is
+   drawn, and it turns. Under reduced motion nothing turns (a fade, never
+   movement): the two sit in one place and cross-fade, and each component says
+   which state shows. The pair takes no press: the press is its control's. */
+.chevron-pair {
+    display: contents;
+}
+.chevron-pair > * {
+    flex: none;
+    pointer-events: none;
+}
+.chevron-pair > .chevron-pair-turned {
+    display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .chevron-pair {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        pointer-events: none;
+    }
+    .chevron-pair > * {
+        grid-area: 1 / 1;
+    }
+    .chevron-pair > .chevron-pair-turned {
+        display: block;
     }
 }
 

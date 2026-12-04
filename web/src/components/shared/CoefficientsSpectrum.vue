@@ -245,7 +245,7 @@ const AmplitudeReadout = defineComponent({
    LAST-TEN F-26: rows enter on the presentation spring and leave on the
    ease-out exit clock (they were 300 / 200 ms on the standard bezier). */
 .coeff-list-enter-active {
-    transition: opacity var(--spring-present-duration) var(--ease-out), transform var(--spring-present-duration) var(--spring-present);
+    transition: opacity calc(var(--duration-fast) * var(--motion-tempo)) var(--ease-out), transform var(--spring-present-duration) var(--spring-present);
 }
 .coeff-list-leave-active {
     transition: opacity var(--spring-present-exit-duration) var(--ease-out), transform var(--spring-present-exit-duration) var(--ease-out);
@@ -260,6 +260,20 @@ const AmplitudeReadout = defineComponent({
 }
 .coeff-list-move {
     transition: transform var(--spring-dock-duration) var(--spring-dock);
+}
+/* Reduced motion: rows fade in and out where they stand, and a bar's new
+   share and a row's new place arrive on the short eased clock the site's
+   other resizes take under reduced motion, never the spring. */
+@media (prefers-reduced-motion: reduce) {
+    .coeff-list-enter-from,
+    .coeff-list-leave-to {
+        transform: none;
+    }
+    .coeff-bar,
+    .coeff-list-move {
+        transition-duration: var(--duration-fast);
+        transition-timing-function: var(--ease-standard);
+    }
 }
 
 .coeff-row {

@@ -21,8 +21,9 @@ import { showView } from "./fixtures/workspace";
  * c3g  Smooth, Simplify and Reset carry an icon-to-label gap no smaller than
  *      glass's DropdownMenuItem icon gap, and glass publishes one (> 0). The
  *      gap is glass's anatomy, never a consumer margin; at glass 10.1.0
- *      `.menu__item` is a flex row with no gap and no icon slot, so this is
- *      honest-RED MENU-ICON-GAP (the same O-76 addendum).
+ *      `.menu__item` is a flex row with no gap and no icon slot, so this was
+ *      honest-RED MENU-ICON-GAP (the same O-76 addendum). Glass 11 publishes
+ *      the gap (it passes at 11.1.0 and 11.1.1), so it gates as a plain test.
  *
  * Served from :3100 (BASE_URL) against the API on :8000; data = the e2e global
  * seed. `FW14V_PHASE` names the frames (before/after).

@@ -644,6 +644,10 @@ function onWashCommit(v: number[]) {
 /* ── Transitions ── */
 .icon-swap-enter-active, .icon-swap-leave-active { transition: opacity 0.15s var(--ease-standard), transform 0.15s var(--ease-standard); }
 .icon-swap-enter-from, .icon-swap-leave-to { opacity: 0; transform: scale(0.7); }
+/* Reduced motion: the glyphs cross-fade at their size. */
+@media (prefers-reduced-motion: reduce) {
+    .icon-swap-enter-from, .icon-swap-leave-to { transform: none; }
+}
 
 
 /* FORTY-SIXTH D: the picture's strength row, the first of More. The glyph,

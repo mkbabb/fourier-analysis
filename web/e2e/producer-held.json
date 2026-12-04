@@ -21,15 +21,6 @@
             "expiry": "at glass 10.2.0 repin"
         },
         {
-            "test": "f-w14v-c3.spec.ts › X.F.W14V.c3 — the editor dock's leftovers › c3g — Smooth, Simplify and Reset keep glass's menu icon gap",
-            "spec": "f-w14v-c3.spec.ts",
-            "title": "c3g — Smooth, Simplify and Reset keep glass's menu icon gap",
-            "token": "MENU-ICON-GAP",
-            "o": "O-76",
-            "row": "MENU-ICON-GAP — the DropdownMenuItem icon gap (O-76 addendum 2026-09-25)",
-            "expiry": "at glass 10.2.0 repin"
-        },
-        {
             "test": "gallery-admin-a11y.spec.ts › X·F F.W4 — admin-mode a11y (G-F4-ADMIN-AXE) › admin banner: the stat cells are graded for the first time",
             "spec": "gallery-admin-a11y.spec.ts",
             "title": "G-F4-ADMIN-AXE\\) admin banner: the stat cells are graded for the first time",
@@ -82,24 +73,6 @@
             "o": "O-62",
             "row": "GLASS-VEIL-GREY — the light-theme glass veil is a light frost at the token, never dark ink (X·F F-T1)",
             "expiry": "at glass 10.2.0 repin"
-        },
-        {
-            "test": "reduced-motion-fades.spec.ts › reduced motion: the site's own rules fade, never cut (REDUCED-MOTION-CUT)",
-            "spec": "reduced-motion-fades.spec.ts",
-            "title": "reduced motion: the site's own rules fade, never cut",
-            "token": "REDUCED-MOTION-CUT",
-            "o": "O-308",
-            "row": "REDUCED-MOTION-CUT — glass's reduced-motion guard zeroes a consumer's own opacity fades (O-308 (1), W-B.17)",
-            "expiry": "at glass 11.2.0 repin"
-        },
-        {
-            "test": "o41-stage-editor.spec.ts › o41 stage — the Magnet and the handles (1440) › under reduced motion a handle fades in 120 ms",
-            "spec": "o41-stage-editor.spec.ts",
-            "title": "under reduced motion a handle fades in 120 ms",
-            "token": "REDUCED-MOTION-CUT",
-            "o": "O-308",
-            "row": "REDUCED-MOTION-CUT — glass's reduced-motion guard zeroes the editor handles' own 120 ms fade (O-308 (1), W-B.17)",
-            "expiry": "at glass 11.2.0 repin"
         },
         {
             "test": "o41-stage-dock.spec.ts › FORTY-FIRST H — the phone plate › every menu trigger on the plate is as wide as the touch cell",

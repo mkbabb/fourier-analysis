@@ -101,7 +101,7 @@ export function usePaperSearch(options: {
         if (target !== null) options.navigateTo(target);
     }
 
-    /** The leaving surface's end of exit (a Transition's `after-leave`, a dialog's unmount). */
+    /** The leaving surface's end of exit (a Transition's `after-leave`, the dialog's `leave-finished`). */
     function afterLeave() {
         if (disposed || !leaving.value || isOpen.value) return;
         settle();

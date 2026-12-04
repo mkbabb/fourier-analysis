@@ -42,7 +42,7 @@ import { prefetchRoute, sectionHref } from "@/router";
 import DarkModeToggle from "./DarkModeToggle.vue";
 import FourierMark from "./FourierMark.vue";
 import UserSlugBar from "@/components/auth/UserSlugBar.vue";
-import { ChevronDown, Compass, ExternalLink, House, Info, SlidersHorizontal } from "@lucide/vue";
+import { ChevronDown, ChevronUp, Compass, ExternalLink, House, Info, SlidersHorizontal } from "@lucide/vue";
 import { HOME_PATH, sectionNav, type SectionTab } from "@/router/routes";
 import { useAuthStore } from "@/stores/auth";
 import { GlassDock, DockControl, DockSeparator } from "@mkbabb/glass-ui/dock";
@@ -513,12 +513,6 @@ function togglePane() {
  * and the card, with the field focused; closing the card settles the request.
  */
 const aboutOpen = ref(false);
-/* The card stands under its "i" by name: the seat's glass Tooltip wraps the
-   trigger, and reka's nearest popper root is then the tooltip's, so the
-   trigger registered itself as the tooltip's anchor and the card had none
-   (placed off the top of the screen at every width). */
-const aboutTrigger = useTemplateRef<InstanceType<typeof DockTrigger>>("aboutTrigger");
-const aboutAnchor = computed(() => (aboutTrigger.value?.$el as Element | null | undefined) ?? undefined);
 /** Every control explains itself: on a phone the "i" is the way to sign in, and its name says so. */
 const aboutName = computed(() =>
     compact.value
@@ -662,7 +656,10 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
                             <span :key="shownLabel" class="nav-trigger-word">{{ navLabel }}</span>
                         </Transition>
                     </span>
-                    <ChevronDown class="nav-trigger-chevron" aria-hidden="true" />
+                    <span class="chevron-pair" aria-hidden="true">
+                        <ChevronDown class="nav-trigger-chevron" />
+                        <ChevronUp class="nav-trigger-chevron chevron-pair-turned" />
+                    </span>
                 </DockTrigger>
                 <DropdownMenuContent align="start">
                     <DropdownMenuItem
@@ -715,11 +712,11 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
                  holds the account too, and is named for both. -->
             <Popover keep-dock-open :open="aboutOpen" @update:open="onAboutOpen">
                 <Tooltip :text="aboutName.title" side="bottom" :disabled="coarsePointer || aboutOpen">
-                    <DockTrigger ref="aboutTrigger" for="popover" class="about-trigger" :aria-label="aboutName.label">
+                    <DockTrigger for="popover" class="about-trigger" :aria-label="aboutName.label">
                         <Info class="about-glyph" aria-hidden="true" />
                     </DockTrigger>
                 </Tooltip>
-                <PopoverContent :reference="aboutAnchor" align="end" class="about-card" :class="{ 'about-card--account': compact }" @open-auto-focus="onAboutFocus" @focus-outside="onAboutFocusOutside">
+                <PopoverContent align="end" class="about-card" :class="{ 'about-card--account': compact }" @open-auto-focus="onAboutFocus" @focus-outside="onAboutFocusOutside">
                     <div class="flex items-center gap-3">
                         <!-- Self-hosted maintainer avatar (zero third-party
                              origins; 80px source for 2× density in the 40px box). -->
@@ -843,7 +840,7 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
     flex: none;
     margin-inline-start: calc(-1 * var(--dock-layer-gap, 0.375rem));
     overflow-x: clip;
-    transition: inline-size var(--duration-slow) var(--spring-dock);
+    transition: inline-size var(--duration-panel) var(--ease-apple);
 }
 .page-seats {
     display: flex;
@@ -868,9 +865,13 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
    old word leaves (90 ms) and the new comes in (120 ms) once the box has
    moved; two words of two sizes go out, then in (motion canon P0a). The
    name's box rides glass's dock spring on that spring's own clock (canon P4).
-   The seats' slot keeps the slow clock: on the dock spring's 0.21 s, a desk's
-   page change stepped 43 to 75 % of the plate's travel in one frame (six of
-   six runs), against the canon's two fifths. Both animate `inline-size`, a
+   The seats' slot glides slower than the dock spring: on that spring's 0.21 s
+   clock, a desk's page change stepped 43 to 75 % of the plate's travel in one
+   frame (six of six runs), against the canon's two fifths. It keeps the path
+   it had on glass 11.1.1 (the dock spring over 0.45 s, 0.9 of the way at
+   340 ms): the apple ease over 0.55 s stays within 0.02 of it, where
+   `--ease-standard` over 0.45 s strayed 0.10 and moved half the travel in a
+   100 ms frame. Both animate `inline-size`, a
    layout property (P5), until glass's page-change glide (G3) takes the
    plate's width and these boxes with it. The glyph trades places with the
    name on the name's clock, in a box of its own size. */
@@ -980,14 +981,21 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
    is MEASURED (`fitNavLabel`), not a 24rem breakpoint: the breakpoint held on
    darwin and was 2 px short at 390 on linux metrics. */
 
-.nav-trigger[data-state="open"] .nav-trigger-chevron {
-    transform: rotate(180deg);
+@media (prefers-reduced-motion: no-preference) {
+    .nav-trigger[data-state="open"] .nav-trigger-chevron {
+        transform: rotate(180deg);
+    }
 }
 
-/* Reduced motion: the chevron still turns, on the shortest clock, never in one frame. */
+/* Reduced motion: the chevron never turns; its two glyphs (`.chevron-pair`,
+   style.css) cross-fade, a fade and never movement. */
 @media (prefers-reduced-motion: reduce) {
     .nav-trigger-chevron {
-        transition-duration: var(--duration-instant);
+        transition: opacity var(--duration-fast) var(--ease-standard);
+    }
+    .nav-trigger[data-state="open"] .nav-trigger-chevron:not(.chevron-pair-turned),
+    .nav-trigger:not([data-state="open"]) .chevron-pair-turned {
+        opacity: 0;
     }
 }
 

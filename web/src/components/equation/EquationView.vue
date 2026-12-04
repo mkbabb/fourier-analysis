@@ -1051,7 +1051,7 @@ watchDebounced(
     border-radius: var(--radius-xs);
     padding: 0 2px;
     /* LAST-TEN F-27: the small-state clock on the press spring. */
-    transition: color var(--duration-control) var(--spring-press), background-color var(--duration-control) var(--spring-press);
+    transition: color var(--spring-press-duration) var(--spring-press), background-color var(--spring-press-duration) var(--spring-press);
 }
 .eq-card :deep(.eq-coeff:hover) {
     color: var(--viz-amber) !important;
@@ -1063,16 +1063,18 @@ watchDebounced(
 .pop-leave-active  { transition: opacity 0.1s var(--ease-in), transform 0.1s var(--ease-in); }
 .pop-enter-from    { opacity: 0; transform: translateY(-4px) scale(0.97); }
 .pop-leave-to      { opacity: 0; transform: translateY(-2px) scale(0.98); }
+/* Reduced motion: the popover fades in place. */
+@media (prefers-reduced-motion: reduce) {
+    .pop-enter-from, .pop-leave-to { transform: none; }
+}
 
 /* The status plate owns its transform (the seam offset), so it fades only. */
 .status-fade-enter-active { transition: opacity 0.15s var(--ease-standard); }
 .status-fade-leave-active { transition: opacity 0.1s var(--ease-in); }
 .status-fade-enter-from, .status-fade-leave-to { opacity: 0; }
 
-.slide-down-enter-active { transition: opacity 0.3s var(--ease-standard), transform 0.3s var(--ease-standard); }
-.slide-down-leave-active { transition: opacity 0.2s var(--ease-in), transform 0.2s var(--ease-in); }
-.slide-down-enter-from   { opacity: 0; transform: translateY(-8px); }
-.slide-down-leave-to     { opacity: 0; transform: translateY(-4px); }
+/* `slide-down` is the canon in style.css (the same clocks and travel, and its
+   reduced-motion arm); this file's copy outranked that arm by scope. */
 </style>
 
 <!-- Global style for portaled Popover content -->

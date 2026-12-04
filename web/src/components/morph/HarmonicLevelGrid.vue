@@ -369,7 +369,7 @@ svg.grid-svg {
     line-height: var(--type-leading-caption);
     color: var(--muted-foreground);
     /* LAST-TEN F-27: the small-state clock (it was 150 ms `ease`). */
-    transition: color var(--duration-control) var(--spring-press);
+    transition: color var(--spring-press-duration) var(--spring-press);
 }
 
 /* DS-F11X-C2: the bounds' mark — both of them, the active one included —

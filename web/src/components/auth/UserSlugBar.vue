@@ -21,7 +21,6 @@ import { toast } from "@mkbabb/glass-ui/toast";
 import { errorToast } from "@/lib/toast-policy";
 import { ApiProblem, problemMessage } from "@/lib/api-problem";
 import { User, LogIn, LogOut, Copy, Check, Dices, Shield } from "@lucide/vue";
-import LeaveSignal from "@/components/shared/LeaveSignal";
 
 /**
  * Two forms of one account (STUDY 2.1; PR 33 review, should-fix 2):
@@ -351,8 +350,7 @@ async function copySlug() {
                 <User class="account-glyph" aria-hidden="true" />
                 <span class="fira-code hidden sm:inline">{{ handle }}</span>
             </DockTrigger>
-            <DropdownMenuContent align="end">
-                <LeaveSignal @left="onAccountLeft" />
+            <DropdownMenuContent align="end" @leave-finished="onAccountLeft">
                 <DropdownMenuLabel>
                     <span class="sr-only">Logged in as </span>
                     <span class="fira-code">{{ shownSlug }}</span>
@@ -379,8 +377,7 @@ async function copySlug() {
                 <LogIn class="account-glyph" aria-hidden="true" />
                 <span class="hidden sm:inline">Log in</span>
             </DockTrigger>
-            <PopoverContent align="end" class="login-popover">
-                <LeaveSignal @left="onLoginLeft" />
+            <PopoverContent align="end" class="login-popover" @leave-finished="onLoginLeft">
                 <ReuseLoginForm />
             </PopoverContent>
         </Popover>
