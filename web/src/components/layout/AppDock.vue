@@ -840,7 +840,7 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
     flex: none;
     margin-inline-start: calc(-1 * var(--dock-layer-gap, 0.375rem));
     overflow-x: clip;
-    transition: inline-size var(--duration-slow) var(--ease-standard);
+    transition: inline-size var(--duration-panel) var(--ease-apple);
 }
 .page-seats {
     display: flex;
@@ -865,9 +865,13 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
    old word leaves (90 ms) and the new comes in (120 ms) once the box has
    moved; two words of two sizes go out, then in (motion canon P0a). The
    name's box rides glass's dock spring on that spring's own clock (canon P4).
-   The seats' slot keeps the slow clock: on the dock spring's 0.21 s, a desk's
-   page change stepped 43 to 75 % of the plate's travel in one frame (six of
-   six runs), against the canon's two fifths. Both animate `inline-size`, a
+   The seats' slot glides slower than the dock spring: on that spring's 0.21 s
+   clock, a desk's page change stepped 43 to 75 % of the plate's travel in one
+   frame (six of six runs), against the canon's two fifths. It keeps the path
+   it had on glass 11.1.1 (the dock spring over 0.45 s, 0.9 of the way at
+   340 ms): the apple ease over 0.55 s stays within 0.02 of it, where
+   `--ease-standard` over 0.45 s strayed 0.10 and moved half the travel in a
+   100 ms frame. Both animate `inline-size`, a
    layout property (P5), until glass's page-change glide (G3) takes the
    plate's width and these boxes with it. The glyph trades places with the
    name on the name's clock, in a box of its own size. */
