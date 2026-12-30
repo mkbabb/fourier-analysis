@@ -5,6 +5,8 @@ import type { ViewTransform } from "./types";
 export const TRAIL_RESOLUTION = 1200;
 /** A prefix of the line is kept at every this many samples. */
 export const TRAIL_STEP = 40;
+/** A view that has moved counts as held again after this many draws without a change. */
+export const TRAIL_SETTLE = 15;
 
 /**
  * A view's screen mapping as four numbers (where 0 and 1 land on each axis):
@@ -26,6 +28,9 @@ export function holdsView(key: ViewKey | null, view: ViewTransform): boolean {
  * follows a scrub or a seek alike. A path cannot be shortened, so the prefixes
  * at every TRAIL_STEP samples are kept while the view holds: a frame extends a
  * copy of the nearest one by fewer than TRAIL_STEP samples, forward or back.
+ * A drag, a zoom or a glide changes the view on every draw and would throw them
+ * all away each time, so while the view moves the line is one path, traced anew
+ * for each view and extended while it stands.
  * (One path, closed by the tip: a second stroke would double the line's alpha
  * where the two meet.)
  */
@@ -35,7 +40,12 @@ export class TrailManager {
     private readonly points = new Float64Array(2 * TRAIL_RESOLUTION);
     /** prefixes[k]: the samples 0 to k · TRAIL_STEP on the screen, made as the line first reaches them. */
     private prefixes: Path2D[] = [];
+    /** While the view moves: the samples 0 to `reached` on the screen. */
+    private moving: Path2D | null = null;
+    private reached = 0;
+    /** The view last drawn, and the draws it has stood for since it changed. */
     private key: ViewKey | null = null;
+    private stood = 0;
     /** The sample at or before t, and the tip, the line's last point. */
     private hi = -1;
     private tipX = 0;
@@ -64,21 +74,47 @@ export class TrailManager {
         return path;
     }
 
-    /** The samples from 0 to the last whole step at or before `last`. */
-    private prefix(view: ViewTransform, last: number): Path2D {
-        if (!holdsView(this.key, view)) {
+    private start(view: ViewTransform): Path2D {
+        const path = new Path2D();
+        path.moveTo(view.screenX(this.points[0]), view.screenY(this.points[1]));
+        return path;
+    }
+
+    /** Whether the view holds: the first one a line is drawn in does, one that has just changed does not. */
+    private holds(view: ViewTransform): boolean {
+        if (holdsView(this.key, view)) {
+            if (this.stood < TRAIL_SETTLE) this.stood++;
+        } else {
+            this.stood = this.key ? 0 : TRAIL_SETTLE;
             this.key = viewKeyOf(view);
-            const start = new Path2D();
-            start.moveTo(view.screenX(this.points[0]), view.screenY(this.points[1]));
-            this.prefixes = [start];
+            this.prefixes = [];
+            this.moving = null;
         }
+        return this.stood === TRAIL_SETTLE;
+    }
+
+    /** The samples from 0 to `last`, from the kept prefix nearest below it. */
+    private fromPrefix(view: ViewTransform, last: number): Path2D {
         const { prefixes } = this;
+        this.moving = null;
+        if (!prefixes.length) prefixes.push(this.start(view));
         const k = Math.floor(last / TRAIL_STEP);
         while (prefixes.length <= k) {
             const from = (prefixes.length - 1) * TRAIL_STEP;
             prefixes.push(this.extend(new Path2D(prefixes[prefixes.length - 1]), view, from + 1, from + TRAIL_STEP));
         }
-        return prefixes[k];
+        return this.extend(new Path2D(prefixes[k]), view, k * TRAIL_STEP + 1, last);
+    }
+
+    /** The samples from 0 to `last`, on the one path of a moving view. */
+    private fromMoving(view: ViewTransform, last: number): Path2D {
+        if (!this.moving || last < this.reached) {
+            this.moving = this.start(view);
+            this.reached = 0;
+        }
+        this.extend(this.moving, view, this.reached + 1, last);
+        this.reached = last;
+        return new Path2D(this.moving);
     }
 
     /** Stroke the line at `alpha` (0..1, the layer's fade). */
@@ -87,8 +123,7 @@ export class TrailManager {
         const { ctx } = surface;
         // At t = 1 the tip is the curve's first point again, so it closes the line.
         const last = Math.min(this.hi, TRAIL_RESOLUTION - 1);
-        const path = new Path2D(this.prefix(view, last));
-        this.extend(path, view, last - (last % TRAIL_STEP) + 1, last);
+        const path = this.holds(view) ? this.fromPrefix(view, last) : this.fromMoving(view, last);
         path.lineTo(view.screenX(this.tipX), view.screenY(this.tipY));
 
         ctx.strokeStyle = color;

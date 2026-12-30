@@ -6,7 +6,7 @@ import { evaluateAt, fromComponents } from "@mkbabb/fourier";
 
 import type { CanvasSurface } from "@/components/shared/canvas/useCanvasSetup";
 import type { ViewTransform } from "./canvas-drawing";
-import { TRAIL_RESOLUTION, TRAIL_STEP, TrailManager } from "./canvas-drawing/trail";
+import { TRAIL_RESOLUTION, TRAIL_SETTLE, TRAIL_STEP, TrailManager } from "./canvas-drawing/trail";
 
 const spectrum = fromComponents([
     { index: 1, coefficient: [1, 0], amplitude: 1, phase: 0 },
@@ -139,6 +139,68 @@ describe("TrailManager", () => {
             frame(t);
             expect(traced).toBeLessThanOrEqual(TRAIL_STEP);
             expect(made).toBe(1);
+        }
+    });
+
+    /** Draw at `t` in `view`: the paths made, the points traced, and the line itself. */
+    function drawAt(trail: TrailManager, t: number, view: ViewTransform) {
+        const { strokes, surface } = recorder();
+        const [x, y] = evaluateAt(spectrum, t);
+        trail.update(t, x, y, spectrum);
+        traced = made = 0;
+        trail.draw(surface, view, "red");
+        return { made, traced, points: strokes[0]!.points };
+    }
+    function expectCurve(points: [number, number][], t: number, view: ViewTransform) {
+        expect(points).toHaveLength(Math.floor(t * TRAIL_RESOLUTION) + 2);
+        points.forEach(([x, y], i) => {
+            const [ex, ey] = evaluateAt(spectrum, Math.min(t, i / TRAIL_RESOLUTION));
+            expect(x).toBeCloseTo(view.screenX(ex), 9);
+            expect(y).toBeCloseTo(view.screenY(ey), 9);
+        });
+    }
+
+    it("makes no more than two paths a draw while the view moves", () => {
+        const trail = new TrailManager();
+        drawAt(trail, 0.95, viewAt(100));
+        for (let i = 1; i <= 60; i++) {
+            const view = viewAt(100 + i);
+            const draw = drawAt(trail, 0.95, view);
+            expect(draw.made).toBeLessThanOrEqual(2);
+            expectCurve(draw.points, 0.95, view);
+        }
+    });
+
+    it("makes no more than two paths a draw when a playing line is zoomed in spaced ticks", () => {
+        const trail = new TrailManager();
+        let t = 0.3;
+        drawAt(trail, t, viewAt(100));
+        for (let tick = 1; tick <= 10; tick++) {
+            const view = viewAt(100 + tick);
+            for (let frame = 0; frame < 8; frame++) {
+                t += 0.003;
+                const draw = drawAt(trail, t, view);
+                expect(draw.made).toBeLessThanOrEqual(2);
+                // Between ticks the line is only extended, not traced again.
+                if (frame) expect(draw.traced).toBeLessThan(TRAIL_STEP);
+                expectCurve(draw.points, t, view);
+            }
+        }
+    });
+
+    it("draws the curve on both legs while a moved view settles, and keeps prefixes once it has", () => {
+        const trail = new TrailManager();
+        const view = viewAt(140);
+        drawAt(trail, 0.9, viewAt(100));
+        let t = 0.9;
+        for (let frame = 0; frame <= TRAIL_SETTLE + 5; frame++) {
+            t += frame % 4 < 2 ? 0.003 : -0.003;
+            expectCurve(drawAt(trail, t, view).points, t, view);
+        }
+        for (; t > 0; t -= 0.003) {
+            const draw = drawAt(trail, t, view);
+            expect(draw.made).toBe(1);
+            expect(draw.traced).toBeLessThanOrEqual(TRAIL_STEP);
         }
     });
 });
