@@ -200,6 +200,8 @@ async function settle(page: Page): Promise<void> {
                 (a) =>
                     a.playState !== "running" ||
                     !(a.timeline instanceof DocumentTimeline) ||
+                    // The equation's sweep plays: its slider follows with a short glide every frame.
+                    (a.effect as KeyframeEffect).target?.matches(".slider-range, .slider-thumb") ||
                     a.effect?.getTiming().iterations === Infinity,
             ),
     );
