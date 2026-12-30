@@ -63,7 +63,7 @@ async function settle(page: Page): Promise<void> {
     await page.waitForTimeout(300);
 }
 
-/** Every painted element of the dock that falls outside its glass surface. */
+/** Every painted element of the dock that falls outside its glass surface: the part of it its own clips let through. */
 function outside(page: Page) {
     return page.locator(".animation-dock").evaluate((dock) => {
         const s = dock.querySelector(".dock-plate")!.getBoundingClientRect();
@@ -72,8 +72,18 @@ function outside(page: Page) {
             if (el.closest(".dock-plate, .timeline-caret, [inert], .dock-layer:not(.is-active)")) continue;
             const cs = getComputedStyle(el);
             if (cs.visibility === "hidden" || cs.display === "contents") continue;
-            const r = el.getBoundingClientRect();
-            if (!r.width && !r.height) continue;
+            const box = el.getBoundingClientRect();
+            if (!box.width && !box.height) continue;
+            // glass's slider slides a full-width fill inside its track, which clips it.
+            const r = { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+            for (let up = el.parentElement; up && up !== dock; up = up.parentElement) {
+                if (getComputedStyle(up).overflowX === "visible") continue;
+                const u = up.getBoundingClientRect();
+                r.left = Math.max(r.left, u.left);
+                r.right = Math.min(r.right, u.right);
+                r.top = Math.max(r.top, u.top);
+                r.bottom = Math.min(r.bottom, u.bottom);
+            }
             if (r.left < s.left - 0.5 || r.right > s.right + 0.5 || r.top < s.top - 0.5 || r.bottom > s.bottom + 0.5) {
                 const cls = String((el.className as unknown as SVGAnimatedString).baseVal ?? el.className);
                 out.push(`${el.tagName.toLowerCase()}.${cls.split(" ").pop()} [${[r.left, r.right].map(Math.round)}] vs plate [${[s.left, s.right].map(Math.round)}]`);
