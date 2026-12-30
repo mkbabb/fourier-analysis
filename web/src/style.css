@@ -532,8 +532,10 @@ article.paper-article {
 }
 
 /* An icon on its own is a circle here (F.W13, OA-13 and OA-14); glass's
-   icon-only Button is a rounded square since 11.4. */
-.button[data-icon-only] {
+   icon-only Button is a rounded square since 11.4, and its disclosure trigger
+   puts that corner on a dock seat it is merged with. */
+.button[data-icon-only],
+.dock-icon-button.disclosure-trigger {
     --radius-control: var(--radius-stadium);
 }
 

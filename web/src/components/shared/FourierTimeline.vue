@@ -170,10 +170,9 @@ function onRelease(): void {
  * top-layer plate open at rest would float over every sheet that covers the
  * dock. A touch reader opens it by scrubbing, which is the session's own arm.
  *
- * glass's Slider says its `valueText` above a held or tabbed-to end while it is
- * in its expanded view. A timeline with a caret keeps the slider at rest
- * (`expand` off), so one plate names the value on hover, focus and scrub; one
- * without (the convergence sweep) takes glass's.
+ * glass's expanded view (a held slider floats, with its value above it) is off:
+ * a timeline is a transport whose value is said once, by the caret here or by
+ * the convergence sweep's own count beside it.
  */
 const thumbEl = shallowRef<HTMLElement | null>(null);
 const hovered = ref(false);
@@ -233,7 +232,7 @@ defineExpose({ scrubbing });
             :aria-label="accessibleName"
             :value-text="thumbValueText"
             :disabled="disabled"
-            :expand="!label"
+            :expand="false"
             class="timeline-slider"
             @grab="onGrab"
             @release="onRelease"

@@ -180,7 +180,8 @@ test.describe("X·F F.W3 — g4: the scrub session cannot freeze the transport",
         // cancel to the element holding the pointer, inside the slider, and it
         // bubbles to the Slider root, where glass's `release` (11.1.0) closes the
         // session; it is dispatched there, not on the row around the slider.
-        await thumb.dispatchEvent("pointercancel", { bubbles: true });
+        // It names the pointer it cancels: glass closes the session of that one.
+        await thumb.dispatchEvent("pointercancel", { bubbles: true, pointerId: 1 });
         await expect(row).not.toHaveAttribute("data-scrubbing", "true");
 
         const afterCancel = await valueNow(thumb);
