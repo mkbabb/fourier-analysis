@@ -14,8 +14,8 @@ export const router = createRouter({
 // child in one frame. Every navigation that changes the path now runs under
 // glass `routeTransition({ nav: "route" })`: glass opens the View Transition
 // (typed `route`, so `styles/view-transition.css` owns the crossfade on the
-// `--route-route-clock`), and glass alone gates it — no API or reduced motion
-// runs the mutation bare, so the swap lands with no animation.
+// `--route-route-clock`), and glass alone gates it: with no API the
+// swap runs bare, and under reduced motion the two pages cross-fade in place.
 //
 // This supersedes I.ε's local `document.startViewTransition` bracket (the
 // /w ↔ /v ↔ /gallery pairs only); the named `viz-canvas-stage` group those

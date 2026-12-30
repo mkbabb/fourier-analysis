@@ -104,12 +104,5 @@
  * very node the `describedby` reads. Prescribing it would route the sweep at a
  * prop the adoption chain is retiring. The `ariaLabel` leg is DROPPED from the
  * surviving knob list for exactly that reason, and per-site naming is F.W4's.
- *
- * ⊘ RELAY, not a local hack (FR-TT-18): `--z-tooltip: 120` sits BELOW
- * `--z-popover: 130` at the adopted pin — ⟨cmd⟩ this seat, `grep -rho
- * -- '--z-tooltip: *[^;}]*|--z-popover: *[^;}]*' node_modules/@mkbabb/glass-ui/dist
- * --include='*.css' | sort -u` → `--z-popover: 130` · `--z-tooltip: 120` — so a
- * tooltip inside a HoverPopover paints BENEATH its own panel. That is a
- * producer token ordering, and it rides the SS-6 letter.
  */
 export { default as Tooltip } from "./Tooltip.vue";

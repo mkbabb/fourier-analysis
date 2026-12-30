@@ -94,7 +94,7 @@ const created = useTimeAgo(() => props.entry.created_at);
          sit above the stretch. `role="button"` on the div is gone.
          UIA-F-186: tier, focus and selection are three channels — the tier is
          the rim hue through glass's `--glass-accent`, focus is the producer's
-         ring on the open button (and Card's own `:has(:focus-visible)` rung),
+         ring on the open button, with the card's lift (below),
          selection is the checked box and the selected fill.
          UIA-F-99 ⊕ UIA-F-187: the title leads and names the card; the slug and
          the age are a muted meta row. -->
@@ -282,6 +282,10 @@ const created = useTimeAgo(() => props.entry.created_at);
 .card-open:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: 2px;
+}
+/* The card's whole face is this one button, so its keyboard focus lifts the card. */
+.gallery-card:has(.card-open:focus-visible) {
+    --card-cast-rung: var(--glass-shadow-floating);
 }
 .card-raised {
     z-index: 1;

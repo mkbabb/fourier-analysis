@@ -181,15 +181,15 @@ function keepOwnMenuPresses(event: Event) {
 }
 
 /* The takeover is glass's modal (`--z-modal`), and the stage it hosts opens
-   glass's menus, hints and popovers, which glass paints at `--z-popover` and
-   `--z-tooltip` (both under the modal's rung) from the body. So in fullscreen
-   every one of them opened under the takeover: the rate, the easing, a
-   phone's More (and with it Exit fullscreen) and the editor's tools. While the
-   takeover is open the two rungs stand above the modal's, in their own order.
-   The rungs are glass's tokens, set here only for this surface's lifetime;
+   glass's menus and popovers, which glass paints at `--z-popover` (under the
+   modal's rung) from the body. So in fullscreen every one of them opened under
+   the takeover: the rate, the easing, a phone's More (and with it Exit
+   fullscreen) and the editor's tools. While the takeover is open the rung
+   stands above the modal's. A hint needs nothing: glass's `--z-tooltip` stands
+   above both.
+   The rung is glass's token, set here only for this surface's lifetime;
    a menu opened inside a modal painting under it is listed for glass. */
 :root:has(.fs-dialog[data-state="open"]) {
-    --z-tooltip: calc(var(--z-modal) + 1);
     --z-popover: calc(var(--z-modal) + 2);
 }
 
