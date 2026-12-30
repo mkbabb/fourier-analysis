@@ -359,6 +359,8 @@ test.describe("Paper performance", () => {
         // morphing (the dock's open), so the press is repeated until it takes.
         const dark = page.getByRole("button", { name: /dark mode/i });
         await expect(async () => {
+            // glass's dock opens on a hover the pointer moves into.
+            await page.mouse.move(5, 5);
             await page.locator(".app-dock").hover();
             await dark.click({ timeout: 2_000 });
             await expect(dark).toHaveAttribute("aria-pressed", "true", { timeout: 1_000 });

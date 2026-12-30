@@ -73,6 +73,22 @@ test.describe("Fullscreen viewer (G-F9-11)", () => {
         // chrome but not the content would satisfy the check above alone.
         await expect(viewer.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
 
+        // A hint opened over one of the takeover's menus or popovers stands on
+        // it: both rungs are above the modal's, the hint's the higher.
+        const rung = await page.evaluate(() => {
+            const z = (name: string) => {
+                const probe = document.createElement("i");
+                probe.style.cssText = `position:fixed;z-index:var(${name})`;
+                document.body.append(probe);
+                const n = Number(getComputedStyle(probe).zIndex);
+                probe.remove();
+                return n;
+            };
+            return { modal: z("--z-modal"), popover: z("--z-popover"), tooltip: z("--z-tooltip") };
+        });
+        expect(rung.popover, "a popover stands above the takeover").toBeGreaterThan(rung.modal);
+        expect(rung.tooltip, "a hint stands above a popover").toBeGreaterThan(rung.popover);
+
         // ── THE EXIT ──
         // X.F.W14V.u1 (UIA-F-93 ⊕ F-244, §0bt): the takeover hosts the canvas dock,
         // whose way out is a seat outside its fold, in view from rest (PR 33

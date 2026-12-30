@@ -506,7 +506,7 @@ test.describe("UIA-F-42 — at 390 every audit field is legible (cured by .t's D
         await openAdminTab(page, "Audit Log");
         const table = page.locator('[aria-label="Admin audit entries"]');
         // X.F.W14V.au4 (A2-FO-L2-11): at 390 the ledger is DataTable's
-        // card-per-row projection; a card's fields are its title and its `dd`s.
+        // card-per-row projection; a card's fields are its title and its values.
         const rows = table.locator("tbody > tr, .data-table-card");
         // F.REL `.w2` (R-10, COHESION §0fk.5) — the read waits for the
         // projection it measures. glass DataTable's container width starts at
@@ -520,7 +520,7 @@ test.describe("UIA-F-42 — at 390 every audit field is legible (cured by .t's D
         await expect(rows.first()).toBeVisible();
         const cells = await rows.evaluateAll((trs) =>
             trs.flatMap((tr) =>
-                [...(tr.tagName === "TR" ? tr.children : tr.querySelectorAll(".data-table-card-title, dd"))].map((td) => ({
+                [...(tr.tagName === "TR" ? tr.children : tr.querySelectorAll(".data-table-card-title, .data-table-card-value"))].map((td) => ({
                     w: (td as HTMLElement).getBoundingClientRect().width,
                     t: td.textContent?.trim() ?? "",
                 })),

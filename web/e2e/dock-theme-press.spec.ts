@@ -23,7 +23,11 @@ async function openDock(page: Page, touch: boolean): Promise<void> {
     await page.waitForTimeout(600);
     const expand = dock.getByRole("button", { name: "Expand dock" });
     if (touch) await expand.tap();
-    else await expand.hover();
+    else {
+        // glass's dock opens on a hover the pointer moves into.
+        await page.mouse.move(5, 5);
+        await expand.hover();
+    }
     await expect(dock).toHaveClass(/(^|\s)expanded(\s|$)/);
     // The morph settles (glass clears `data-morphing`), then a beat more.
     await expect(dock).not.toHaveAttribute("data-morphing", /.*/, { timeout: 5_000 });
