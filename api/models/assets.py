@@ -83,6 +83,9 @@ class ContourAssetResponse(BaseModel):
     point_count: int
     bbox: dict[str, Any]
     image_bounds: dict[str, Any] | None = None
+    # The extraction settings that made the outline (``ContourSettings.EXTRACTION_FIELDS``);
+    # None when it was not extracted, or was stored before they were kept.
+    contour_settings: dict[str, Any] | None = None
     preview_path: str = ""
     created_at: datetime
     last_accessed_at: datetime
@@ -115,8 +118,8 @@ class SaveContourRequest(BaseModel):
     points: dict[str, Any]  # {"x": list[float], "y": list[float]}
     # X·F F-D7 (FW6-G14): the contour this edit was made on. Its
     # ``image_bounds`` (the data-space rectangle the points live in) is the
-    # edit's; without one the bounds are derived from the image at the default
-    # extraction resize.
+    # edit's, and so are its extraction settings; without one the bounds are
+    # derived from the image at the default extraction resize.
     from_contour: str | None = None
 
 
