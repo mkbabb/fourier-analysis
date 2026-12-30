@@ -521,13 +521,14 @@ article.paper-article {
     --page-gutter: 1rem;
 }
 
-/* FORTY-SECOND D ("our controls should be re-designed to not have so much
-   padding"): on a touch screen glass scales its controls by
-   `--ui-coarse-scale` (1.5 by default: 54 px chips, 60 px fields). The site
-   takes 1.25 as theming (glass, 19 Nov: yes); the 44 px touch floor is held
-   apart by glass's `--control-floor`, so no target falls under it. */
+/* A slider's fill is its row's own hue (red, pink, amber, the bases'), so its
+   empty track is a pale rung every one of them clears 3:1 against; glass's
+   mid-grey default is made for its one accent. */
 :root {
-    --ui-coarse-scale: 1.25;
+    --glass-slider-track-background: light-dark(
+        var(--surface-tint-6),
+        var(--muted-medium)
+    );
 }
 
 /* X-DS pass 15 · DS-F17-C1 — the Configurator aside's section label on the
@@ -783,8 +784,9 @@ article.paper-article {
    contents) is a pair of glyphs: the one that turns, then the turned state's
    own glyph (`.chevron-pair-turned`). At normal motion only the first is
    drawn, and it turns. Under reduced motion nothing turns (a fade, never
-   movement): the two sit in one place and cross-fade, and each component says
-   which state shows. The pair takes no press: the press is its control's. */
+   movement): the two sit in one place and cross-fade. A pair says its state by
+   `data-turned`, or its component does. The pair takes no press: the press is
+   its control's. */
 .chevron-pair {
     display: contents;
 }
@@ -794,6 +796,14 @@ article.paper-article {
 }
 .chevron-pair > .chevron-pair-turned {
     display: none;
+}
+.chevron-pair[data-turned] > :first-child {
+    transition: rotate var(--spring-present-duration) var(--spring-present);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .chevron-pair[data-turned="true"] > :first-child {
+        rotate: var(--chevron-turn, 180deg);
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     .chevron-pair {
@@ -807,6 +817,13 @@ article.paper-article {
     }
     .chevron-pair > .chevron-pair-turned {
         display: block;
+    }
+    .chevron-pair[data-turned] > * {
+        transition: opacity var(--duration-fast) var(--ease-standard);
+    }
+    .chevron-pair[data-turned="true"] > :first-child,
+    .chevron-pair[data-turned="false"] > .chevron-pair-turned {
+        opacity: 0;
     }
 }
 

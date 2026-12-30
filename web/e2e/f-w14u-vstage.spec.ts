@@ -419,11 +419,11 @@ for (const vp of WIDTHS) {
             );
             expect(unfocusable).toBe(0);
             // X·OD19-F7 (976a704): each row is glass's integrated-thumb scrubber;
-            // the hue the reader sees is its `.slider-range` fill's tint (glass's
-            // `--liquid-fill-tint`, fed by the row's `--slider-range-bg`), read
+            // the hue the reader sees is its `.slider-range` fill's colour (fed by
+            // the row's `--slider-range-bg`), read
             // on glass's real DOM, not the retired `--row-fill`/`--track-color`.
             const fills = await side.evaluate((root) =>
-                [...root.querySelectorAll<HTMLElement>("[data-control-row] .slider-range")].map((el) => getComputedStyle(el).getPropertyValue("--liquid-fill-tint").trim()),
+                [...root.querySelectorAll<HTMLElement>("[data-control-row] .slider-range")].map((el) => getComputedStyle(el).backgroundColor),
             );
             expect(fills.length).toBeGreaterThan(3);
             // X.F.W14U.c1 — addendum (g), COHESION §0da: the owner reverses F-172's
@@ -455,7 +455,7 @@ for (const vp of WIDTHS) {
                     const token = owner[label];
                     return {
                         label,
-                        track: rgb(getComputedStyle(el).getPropertyValue("--liquid-fill-tint").trim()),
+                        track: rgb(getComputedStyle(el).backgroundColor),
                         want: token ? rgb(`var(${token})`) : null,
                     };
                 });

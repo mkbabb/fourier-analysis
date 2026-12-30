@@ -17,7 +17,7 @@ import {
     SelectTrigger,
 } from "@mkbabb/glass-ui/select";
 import { ConfiguratorLayer, ConfiguratorRow } from "@mkbabb/glass-ui/configurator";
-import { Wand2, ChevronRight, RotateCcw } from "@lucide/vue";
+import { Wand2, ChevronDown, ChevronRight, RotateCcw } from "@lucide/vue";
 import { Tooltip } from "@/components/ui/tooltip";
 import SliderControl from "@/components/ui/SliderControl.vue";
 
@@ -326,7 +326,10 @@ watch(
             <CollapsibleTrigger as-child>
                 <Button emphasis="quiet" size="sm" class="advanced-trigger">
                     Advanced
-                    <ChevronRight class="transition-transform duration-(--spring-present-duration) ease-(--spring-present)" :class="{ 'rotate-90': advancedOpen }" />
+                    <span class="chevron-pair advanced-chevrons" :data-turned="advancedOpen" aria-hidden="true">
+                        <ChevronRight />
+                        <ChevronDown class="chevron-pair-turned" />
+                    </span>
                 </Button>
             </CollapsibleTrigger>
 
@@ -400,6 +403,10 @@ watch(
    of the canonical glass-ui `collapsible-open` / `collapsible-close` pair. At
    the F.W1 pin the producer ships neither, and the consumer-side shorthands
    that named them are deleted below (G10). */
+.advanced-chevrons {
+    --chevron-turn: 90deg;
+}
+
 .advanced-content {
     overflow: hidden;
 }

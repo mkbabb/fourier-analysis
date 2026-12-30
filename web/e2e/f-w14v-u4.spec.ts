@@ -276,6 +276,13 @@ test.describe("X.F.W14V.u4 — the stage surface and its readouts", () => {
         await page.waitForTimeout(900);
         await page.locator(".animation-dock .timeline-row").hover();
         await expect(page.locator(".timeline-caret")).toBeVisible();
+        // One plate says the value: glass's slider has a readout of its own while held.
+        const rail = (await page.locator(".animation-dock .timeline-row").boundingBox())!;
+        await page.mouse.down();
+        await page.mouse.move(rail.x + rail.width * 0.4, rail.y + rail.height / 2, { steps: 4 });
+        await expect(page.locator(".timeline-caret")).toBeVisible();
+        await expect(page.locator(".animation-dock .slider-readout"), "the held timeline says its value once").toHaveCount(0);
+        await page.mouse.up();
         const m = await page.evaluate(() => {
             const row = document.querySelector(".animation-dock .timeline-row") as HTMLElement & {
                 __vueParentComponent?: { type: { __name?: string; name?: string } };

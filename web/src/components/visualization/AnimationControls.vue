@@ -534,8 +534,8 @@ function onWashCommit(v: number[]) {
 
 /* One glyph size and one cell height in this dock: every trigger takes the
    control cell's height through glass's documented hook. A trigger's width is
-   glass's to bring to the cell (STUDY G4, booked for glass 11.1.2); until
-   then a glyph trigger is 40 px wide beside 44 px seats on touch. */
+   glass's to bring to the cell (STUDY G4); until it does, a glyph trigger is
+   40 px wide beside 44 px seats on touch. */
 .animation-dock {
     --dock-trigger-min-height: var(--dock-control-size);
     /* Groups are told apart by a gap, never a rule. */
@@ -667,21 +667,12 @@ function onWashCommit(v: number[]) {
     flex: none;
     opacity: 0.7;
 }
-/* The fill is the site's amber through glass's own `--slider-range-bg`, and
-   the thumb wears the fill's colour (glass's documented `--slider-thumb-bg`),
-   so the fill's rounded end is the handle, as on the timeline and every
-   control row; it was glass's default `lg` slider, a black or white disc on a
-   fill that read grey in dark. On touch its band is the 44 px cell. */
+/* The fill is the site's amber through glass's own `--slider-range-bg`; its
+   rounded end is the handle, as on the timeline and every control row. */
 .strength-slider {
     flex: 1;
     min-inline-size: 0;
     --slider-range-bg: var(--viz-amber);
-    --slider-thumb-bg: var(--slider-range-bg);
-}
-@media (pointer: coarse) {
-    .strength-slider {
-        --slider-touch-target: 2.75rem;
-    }
 }
 .strength-value {
     flex: none;

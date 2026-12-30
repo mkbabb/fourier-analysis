@@ -264,13 +264,8 @@ const displayValue = computed(() =>
    The local gradient rule and the thumb paint are deleted (BL-FW14H-1's
    visible thumb, reversed by the owner). */
 /* FORTY-SECOND C (owner, 19 Nov: the thumbs "capped and invisible, like
-   you're just pulling the track"). The thumbless slider is glass's (booked);
-   until it lands nothing the site paints sits inside the thumb (the light disc
-   of OD19-F7 is gone). glass's documented thumb token takes the fill's own
-   colour (glass, 19 Nov: yes), so the fill's round end reads as the handle. */
-.control-row-track {
-    --slider-thumb-bg: var(--slider-range-bg, var(--slider-fill-ink));
-}
+   you're just pulling the track"): the slider is glass's thumbless one, whose
+   fill's round end is the handle. */
 /* X-DS pass 7 · DS-F7X-C2 — the plain row on one line (see the docblock). The
    order is the DOM's and PRE-DOCK's: label, field, track. The track has a floor
    (`--row-track-min`); a row too narrow for it wraps, and then line 1 takes

@@ -169,6 +169,11 @@ function onRelease(): void {
  * scrub. The touch reader's at-rest arm (`M-3`) does not survive the portal: a
  * top-layer plate open at rest would float over every sheet that covers the
  * dock. A touch reader opens it by scrubbing, which is the session's own arm.
+ *
+ * glass's Slider says its `valueText` above a held or tabbed-to end while it is
+ * in its expanded view. A timeline with a caret keeps the slider at rest
+ * (`expand` off), so one plate names the value on hover, focus and scrub; one
+ * without (the convergence sweep) takes glass's.
  */
 const thumbEl = shallowRef<HTMLElement | null>(null);
 const hovered = ref(false);
@@ -228,6 +233,7 @@ defineExpose({ scrubbing });
             :aria-label="accessibleName"
             :value-text="thumbValueText"
             :disabled="disabled"
+            :expand="!label"
             class="timeline-slider"
             @grab="onGrab"
             @release="onRelease"
@@ -283,20 +289,16 @@ defineExpose({ scrubbing });
    the 56 px dock no longer sits dead around a 24 px band); on a coarse one it
    is glass's slider touch target at the 44 px cell. The band is block padding,
    which reka's inline-axis pointer mapping never reads. The fill wears the
-   site's amber through glass's own `--slider-range-bg`, and the thumb wears
-   the fill's colour through glass's documented `--slider-thumb-bg` (theming:
-   the fill's end reads as the handle); the thumb's shape, its held stretch and
-   the drag's grain are glass's. */
+   site's amber through glass's own `--slider-range-bg`, and its round end is
+   the handle; the held wash is glass's. */
 .timeline-slider {
     --slider-track-height: var(--timeline-track-height, 0.5rem);
     --slider-range-bg: var(--viz-amber);
-    --slider-thumb-bg: var(--slider-range-bg);
     padding-block: calc((var(--dock-layer-height, 2.5rem) - var(--slider-track-height)) / 2);
     cursor: grab;
 }
 @media (pointer: coarse) {
     .timeline-slider {
-        --slider-touch-target: 2.75rem;
         padding-block: 0;
     }
 }

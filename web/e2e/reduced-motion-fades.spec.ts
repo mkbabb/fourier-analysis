@@ -185,6 +185,8 @@ test("reduced motion: a chevron cross-fades its two states, never turns", async 
     const dock = page.locator(".app-dock");
     await expect(dock).toHaveClass(/(^|\s)collapsed(\s|$)/, { timeout: 30_000 });
     await page.waitForTimeout(400);
+    // glass's dock opens on a hover the pointer moves into.
+    await page.mouse.move(5, 5);
     await dock.getByRole("button", { name: "Expand dock" }).hover();
     await expect(dock).toHaveClass(/(^|\s)expanded(\s|$)/);
     await expect(dock).not.toHaveAttribute("data-morphing", /.*/, { timeout: 5_000 });
