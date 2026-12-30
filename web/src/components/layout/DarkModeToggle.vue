@@ -88,8 +88,8 @@
  *    producer's own idiom (F.W4, `SP-7`), so what remained to reconcile was
  *    the CHASSIS question, and the answer is that the chassis is the glyph.
  *
- * `FR-AH-1`'s 450,631 B eager payload (the two shapes' JSON) is cured by X·OD19
- * ALL: the shapes load beside the boot, from `@/lib/sun-moon-shapes`.
+ * `FR-AH-1`'s 450,631 B eager payload (the two shapes' JSON) is gone: the shapes
+ * are summed from their series (~4 kB), in `@/lib/sun-moon-shapes`.
  */
 import { ref, computed, onMounted, watch } from "vue";
 import { useGlobalDark } from "@mkbabb/glass-ui/dark";

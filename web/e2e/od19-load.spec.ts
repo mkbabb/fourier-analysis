@@ -108,16 +108,16 @@ interface Route {
 }
 
 const ROUTES: Route[] = [
-    { name: "paper", path: () => "/paper", ready: ".paper-section", nav: "Paper", bar: { jsKB: 1550, coldMs: 1100, warmMs: 700, navMs: 1000 } },
-    { name: "visualize", path: () => "/visualize", ready: ".viz-configurator .configurator-stage", nav: "Visualize", bar: { jsKB: 1260, coldMs: 800, warmMs: 450, navMs: 700 } },
-    { name: "visualization", path: () => `/v/${seededViz().slug}`, ready: ".viz-configurator .configurator-stage canvas", bar: { jsKB: 1260, coldMs: 1500, warmMs: 1100 } },
-    { name: "gallery", path: () => "/gallery", ready: ".gallery-card", nav: "Gallery", bar: { jsKB: 870, coldMs: 1100, warmMs: 600, navMs: 1000 } },
-    { name: "equation", path: () => "/equation", ready: ".eq-card", nav: "Equation", bar: { jsKB: 1170, coldMs: 1000, warmMs: 700, navMs: 700 } },
-    { name: "morph", path: () => "/morph", ready: ".demo-layout .stage-column svg path", nav: "Morph", bar: { jsKB: 810, coldMs: 1100, warmMs: 700, navMs: 900 } },
+    { name: "paper", path: () => "/paper", ready: ".paper-section", nav: "Paper", bar: { jsKB: 1420, coldMs: 1100, warmMs: 700, navMs: 1000 } },
+    { name: "visualize", path: () => "/visualize", ready: ".viz-configurator .configurator-stage", nav: "Visualize", bar: { jsKB: 1185, coldMs: 800, warmMs: 450, navMs: 700 } },
+    { name: "visualization", path: () => `/v/${seededViz().slug}`, ready: ".viz-configurator .configurator-stage canvas", bar: { jsKB: 1185, coldMs: 1500, warmMs: 1100 } },
+    { name: "gallery", path: () => "/gallery", ready: ".gallery-card", nav: "Gallery", bar: { jsKB: 745, coldMs: 1100, warmMs: 600, navMs: 1000 } },
+    { name: "equation", path: () => "/equation", ready: ".eq-card", nav: "Equation", bar: { jsKB: 1050, coldMs: 1000, warmMs: 700, navMs: 700 } },
+    { name: "morph", path: () => "/morph", ready: ".demo-layout .stage-column svg path", nav: "Morph", bar: { jsKB: 680, coldMs: 1100, warmMs: 700, navMs: 900 } },
 ];
 
 /** The admin seat: /gallery in admin mode (stubbed admin API), then its lazy Users tab. */
-const ADMIN_BAR = { jsKB: 910, coldMs: 1100, tabMs: 450 };
+const ADMIN_BAR = { jsKB: 815, coldMs: 1100, tabMs: 450 };
 
 /** The transition's frame budget (every nav): no frame gap over this, and at most this many janked frames. */
 const FRAME_BAR = { maxGapMs: 450, over50: 20 };

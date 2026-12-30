@@ -127,7 +127,7 @@ const currentShape = computed(() => (isMoon.value ? moonShape : sunShape));
 /* FM-20 — the source-of-truth shape is named HERE, at the only place that knows
    which shape the strip is previewing, rather than guessed inside the config. */
 const shapeMaxLevel = computed(() => {
-    const levels = currentShape.value.data.levels;
+    const levels = currentShape.value.levels;
     return levels[levels.length - 1] ?? DEFAULT_MORPH_CONFIG.highLevel;
 });
 const morphConfig = useMorphConfig(linked.config, shapeMaxLevel);
@@ -140,7 +140,7 @@ const isAnimating = computed(() => morph.phase.value !== "idle");
 
 const nearestActiveLevel = computed(() =>
     nearestLevel(
-        currentShape.value.data.levels,
+        currentShape.value.levels,
         Math.round(morph.harmonicLevel.value),
     ),
 );
