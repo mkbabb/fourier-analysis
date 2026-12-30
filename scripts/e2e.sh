@@ -99,6 +99,14 @@ for i in $(seq 1 30); do
     [[ "$i" -eq 30 ]] && { echo "ERROR: backend health timed out"; exit 1; }
 done
 
+# The gallery's demo pieces (api/seeds/gallery.json), as production and the dev
+# script have them, so the gallery specs meet the gallery a visitor meets. It
+# finishes before the frontend starts, and a failed seed stops the run.
+# Idempotent: a warm database answers from what it holds. The account is a
+# placeholder; production's is a deployment secret.
+COMPUTE_CONCURRENCY=1 FOURIER_SITE_OWNER="${FOURIER_SITE_OWNER:-local-site-owner}" \
+    uv run python -m api.scripts.seed_gallery
+
 # @mkbabb/fourier: the SPA resolves packages/fourier's built dist/.
 npm --prefix packages/fourier run build
 

@@ -23,8 +23,8 @@ Idempotent: a piece the account already holds (by title) whose content matches i
 ``--update`` rewrites its description and tags. Run it by hand per environment, like the
 migration scripts::
 
-    docker compose exec api python -m api.scripts.seed_gallery --dry-run
-    docker compose exec api python -m api.scripts.seed_gallery
+    docker compose exec backend uv run --no-sync python -m api.scripts.seed_gallery --dry-run
+    docker compose exec backend uv run --no-sync python -m api.scripts.seed_gallery
 """
 
 from __future__ import annotations
