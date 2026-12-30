@@ -531,6 +531,12 @@ article.paper-article {
     );
 }
 
+/* An icon on its own is a circle here (F.W13, OA-13 and OA-14); glass's
+   icon-only Button is a rounded square since 11.4. */
+.button[data-icon-only] {
+    --radius-control: var(--radius-stadium);
+}
+
 /* X-DS pass 15 · DS-F17-C1 — the Configurator aside's section label on the
    app's card-title rung (subheading at 500, the /morph card titles' since
    DS-F16-C1). glass's default (`--type-heading` at 600) renders Computer
