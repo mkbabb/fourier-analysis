@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, nextTick } from "vue";
+import { ref, watch } from "vue";
 import { Button } from "@mkbabb/glass-ui/button";
 import { X } from "@lucide/vue";
 import SearchField from "@/components/shared/SearchField.vue";
@@ -18,11 +18,15 @@ function focus() {
     fieldRef.value?.focus();
 }
 
+/* In the open itself, before the palette (⌘K) mounts: the palette takes focus
+   from this field and hands it back when it goes. A focus that landed here a
+   tick later read as focus leaving the palette, which closed it. */
 watch(
     () => props.search.isOpen.value,
     (open) => {
-        if (open) nextTick(focus);
+        if (open) focus();
     },
+    { flush: "sync" },
 );
 
 /**
