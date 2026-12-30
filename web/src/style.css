@@ -537,6 +537,15 @@ article.paper-article {
     --radius-control: var(--radius-stadium);
 }
 
+/* A control's label stands no smaller than a caption: glass floors the caption
+   at 14 px in a narrow window, and its label rung stays at 12.4 px there under
+   a mouse. */
+@media (width < 768px) and (pointer: fine) {
+    :root {
+        --control-label: var(--type-caption);
+    }
+}
+
 /* X-DS pass 15 · DS-F17-C1 — the Configurator aside's section label on the
    app's card-title rung (subheading at 500, the /morph card titles' since
    DS-F16-C1). glass's default (`--type-heading` at 600) renders Computer
@@ -618,8 +627,8 @@ article.paper-article {
    X.F.W11.a (OA-1) — `GCM-23` TAKEN: the rule-wide `inherit` corner is gone.
    It re-shaped each focused element to its PARENT's corner (a card's child
    took the card's radius on focus). Each of the four now carries its own token
-   corner — `.toc-link` (the paper ToC tree, X.F.W14V.au5; glass's row canon
-   `--radius-lg`, X.F.W14.r) · `.floating-toc-top` (the phone bar's Scroll to top)
+   corner — `.toc-link` (the paper ToC tree, X.F.W14V.au5; glass Button's
+   `--radius-control`) · `.floating-toc-top` (the phone bar's Scroll to top)
    · `.callout-btn` (the glass Button's `--radius-button`) · `.gallery-card`
    (`rounded-xl`) — and an outline follows its own element's corner. */
 .toc-link:focus-visible,

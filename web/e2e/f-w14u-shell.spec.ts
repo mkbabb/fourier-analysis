@@ -435,11 +435,17 @@ test.describe("s128 UIA-F-128 ⊕ s233 (nav) ⊕ s231 UIA-F-231 — the phone na
         const read = await menu.evaluate((m) => {
             const rows = [...m.querySelectorAll<HTMLElement>('[role="menuitem"]')];
             const cur = rows.find((r) => r.getAttribute("aria-current") === "page")!;
-            const other = rows.find((r) => r !== cur)!;
+            // glass's own paint of a current row, read on a bare row of its menu.
+            const bare = document.createElement("div");
+            bare.className = "glass-menu-row";
+            bare.setAttribute("aria-current", "page");
+            cur.parentElement!.append(bare);
+            const glassBg = getComputedStyle(bare).backgroundColor;
+            bare.remove();
             const glow = [...m.querySelectorAll("svg")].some((s) => getComputedStyle(s).filter !== "none");
-            return { curBg: getComputedStyle(cur).backgroundColor, otherBg: getComputedStyle(other).backgroundColor, glow, cls: m.className.toString() };
+            return { curBg: getComputedStyle(cur).backgroundColor, glassBg, glow, cls: m.className.toString() };
         });
-        expect(read.curBg, "a local tint on the current row").toBe(read.otherBg);
+        expect(read.curBg, "a local tint on the current row").toBe(read.glassBg);
         expect(read.glow, "icon glow filters").toBe(false);
         expect(read.cls).not.toMatch(/nav-dropdown/);
         // Non-modal: with the menu open, one press on the logo opens About.

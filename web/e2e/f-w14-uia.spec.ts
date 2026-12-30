@@ -862,7 +862,7 @@ test.describe("UIA-F-28 / UIA-F-29 / UIA-F-30 — the account group fits the doc
         await openAppDock(page);
         await expect(page.locator(".app-dock").getByRole("button", { name: /^Account: / }), "no account seat in the phone's run").toHaveCount(0);
         await page.waitForTimeout(500);
-        const toggle = page.locator(".dark-mode-toggle").first();
+        const toggle = page.locator(".app-dock").getByRole("button", { name: "Dark mode" });
         await expect(toggle).toBeVisible();
         const t = await toggle.evaluate((b) => {
             const r = b.getBoundingClientRect();

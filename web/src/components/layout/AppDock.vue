@@ -755,7 +755,7 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
                 </PopoverContent>
             </Popover>
 
-            <DarkModeToggle class="dark-mode-toggle" />
+            <DarkModeToggle />
 
             <!-- The phone's pane switch (`useWorkspacePane`): outside the fold. -->
             <template v-if="paneSeat" #persistent-end>

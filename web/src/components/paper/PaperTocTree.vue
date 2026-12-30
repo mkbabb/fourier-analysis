@@ -167,8 +167,7 @@ function choose(node: PaperSectionData) {
 /* X.F.W14V.au5 — A2-FO-L1-1: ONE row style, the drawer's (the F.W14.r row
    canon and UIA-F-156/F-147 rulings), in both hosts. The rows are glass
    Button at its own `sm` rung; what stays local is the start alignment glass's
-   list-row arm will own (O-59), the row canon corner (`--radius-lg`, G-r2) and
-   the rank typography that is the ToC's hierarchy. */
+   list-row arm will own (O-59) and the rank typography that is the ToC's hierarchy. */
 .toc-list {
     list-style: none;
     margin: 0;
@@ -190,7 +189,7 @@ function choose(node: PaperSectionData) {
     display: flex;
     align-items: center;
     gap: 0.125rem;
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-control);
     transition: background-color var(--engage-control-engage-release) var(--ease-standard);
 }
 .toc-row > :first-child {
@@ -204,7 +203,6 @@ function choose(node: PaperSectionData) {
     white-space: normal;
     @apply text-base;
     line-height: 1.35;
-    border-radius: var(--radius-lg);
     /* X-DS pass 4 · DS-F4-C3: a constant breath above and below the label,
        so a wrapped title keeps the air a one-line row has (the air came only
        from glass Button's block floor, which a two-line row outgrows). The
