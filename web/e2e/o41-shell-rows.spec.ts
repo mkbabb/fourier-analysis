@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seededViz } from "./fixtures/seed";
+import { sliderAtRest } from "./fixtures/slider";
 import { showView } from "./fixtures/workspace";
 
 /**
@@ -21,6 +22,7 @@ test.describe("desk rows", () => {
         await equation(page);
         const row = page.locator("[data-control-row] .glass-slider").first();
         await expect(row).toBeVisible();
+        await sliderAtRest(row);
         const m = await row.evaluate((r) => {
             const thumb = r.querySelector<HTMLElement>(".slider-thumb")!;
             const range = r.querySelector<HTMLElement>(".slider-range")!;

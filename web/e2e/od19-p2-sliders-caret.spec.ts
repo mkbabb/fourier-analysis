@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seededViz } from "./fixtures/seed";
+import { sliderAtRest } from "./fixtures/slider";
 import { showView, showViewIfTabbed } from "./fixtures/workspace";
 
 /**
@@ -27,6 +28,7 @@ async function readRow(page: Page) {
     const row = page.locator("[data-control-row]").first();
     await expect(row).toBeVisible({ timeout: 30_000 });
     await row.scrollIntoViewIfNeeded();
+    await sliderAtRest(row.locator(".glass-slider"));
     return row.evaluate((r) => {
         const root = r.querySelector<HTMLElement>(".glass-slider")!;
         const track = r.querySelector<HTMLElement>(".slider-track")!;
@@ -102,7 +104,12 @@ for (const c of CELLS) {
             await page.waitForTimeout(400);
             const m = await caret.evaluate((el) => {
                 const b = el.getBoundingClientRect();
+                // glass's hint gives way to the pointer (11.4), so a hit test answers what is
+                // under it: marked hoverable for this one read, it answers what is on top.
+                const plate = el.closest<HTMLElement>('[data-reveal="tooltip"]')!;
+                plate.toggleAttribute("data-hoverable", true);
                 const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+                plate.toggleAttribute("data-hoverable", false);
                 const clippers: string[] = [];
                 for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
                     const cs = getComputedStyle(e);
