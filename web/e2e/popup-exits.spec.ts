@@ -108,13 +108,13 @@ test.describe("the paper's desktop search", () => {
     test("the ⌘K palette keeps its rows through the leave of a pick", async ({ page }) => {
         await openPaper(page);
         await page.keyboard.press("ControlOrMeta+k");
-        const palette = page.locator("[data-slot=dialog-content].search-palette");
+        const palette = page.locator("[data-slot=dialog-content]:has(.search-palette)");
         await expect(palette).toBeVisible();
         await page.keyboard.type("parseval");
         await expect(palette.getByRole("option").first()).toBeVisible({ timeout: 15_000 });
         const film = await filmLeave(
             page,
-            "[data-slot=dialog-content].search-palette",
+            "[data-slot=dialog-content]:has(.search-palette)",
             () => page.keyboard.press("Enter"),
             { probe: { selector: "[role=option]" } },
         );

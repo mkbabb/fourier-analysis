@@ -10,16 +10,9 @@
  * one `CommandGroup` per result type, `CommandItem` rows on the producer's
  * row register with one highlighted descendant, and `CommandEmpty`.
  *
- * Why `Dialog` + `Command` and not `CommandDialog`: the paper ranks its own
- * results (`usePaperSearch`, word-start matching, UIA-F-161), so the list must
- * not be re-filtered by reka's substring `contains`. `Command` forwards root
- * props (`ignore-filter`); `CommandDialog` at glass 10.1.0 drops its
- * attributes (`inheritAttrs: false`, only `modelValue`/`open` reach its
- * `Command`), so a consumer-ranked list cannot be hosted in it. That is a
- * glass half (relayed by id in the unit's receipt); this composition is
- * `CommandDialog`'s own (Dialog → DialogContent `dismiss="deliberate"` →
- * Command, with Command's `open` driving the dialog's) and is replaced by it
- * when the producer forwards the prop.
+ * It is glass's `CommandDialog`. The paper ranks its own results
+ * (`usePaperSearch`, word-start matching, UIA-F-161), so the palette passes
+ * `ignore-filter` and glass keeps the rows as written.
  *
  * The query is the paper's (`usePaperSearch`), so reka's own search-term
  * resets are off: `reset-search-term-on-select` runs once at mount (an
@@ -33,14 +26,9 @@
  */
 import { computed, nextTick, ref } from "vue";
 import { Button } from "@mkbabb/glass-ui/button";
+import { DialogDescription, DialogTitle } from "@mkbabb/glass-ui/dialog";
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogTitle,
-} from "@mkbabb/glass-ui/dialog";
-import {
-    Command,
+    CommandDialog,
     CommandEmpty,
     CommandGroup,
     CommandInput,
@@ -74,115 +62,111 @@ function setOpen(open: boolean) {
 </script>
 
 <template>
-    <Dialog modal :open="search.isExpanded.value" @update:open="setOpen">
-        <!-- A pick keeps its rows through the palette's leave; the query is
-             cleared and the result navigated to when it has left (glass's
-             `leave-finished`). -->
-        <DialogContent class="search-palette" dismiss="deliberate" @leave-finished="search.afterLeave()">
-            <DialogTitle class="sr-only">Search the paper</DialogTitle>
-            <DialogDescription class="sr-only">
-                Type to search sections, theorems, equations and figures. Use the up and
-                down arrows to move through the results and Enter to go to one.
-            </DialogDescription>
-            <Command
-                ignore-filter
-                :reset-search-term-on-blur="false"
-                :reset-search-term-on-select="false"
-                :open="search.isExpanded.value"
-                @update:open="setOpen"
+    <!-- A pick keeps its rows through the palette's leave; the query is cleared
+         and the result navigated to when it has left (glass's `leave-finished`). -->
+    <CommandDialog
+        class="search-palette"
+        ignore-filter
+        :reset-search-term-on-blur="false"
+        :reset-search-term-on-select="false"
+        :open="search.isExpanded.value"
+        @update:open="setOpen"
+        @leave-finished="search.afterLeave()"
+    >
+        <DialogTitle class="sr-only">Search the paper</DialogTitle>
+        <DialogDescription class="sr-only">
+            Type to search sections, theorems, equations and figures. Use the up and
+            down arrows to move through the results and Enter to go to one.
+        </DialogDescription>
+        <div class="search-palette-field">
+            <CommandInput
+                ref="inputRef"
+                auto-focus
+                placeholder="Search paper..."
+                aria-label="Search the paper"
+                spellcheck="false"
+                :model-value="search.query.value"
+                @update:model-value="(q: string) => (search.query.value = q)"
+            />
+            <!-- UIA-F-25 / F-65: Clear shows only with a query, and it
+                 clears; dismissal is the dialog's (Esc, outside). -->
+            <Button
+                v-if="search.query.value"
+                emphasis="quiet"
+                size="sm"
+                type="button"
+                class="search-palette-clear"
+                @click="clearQuery"
             >
-                <div class="search-palette-field">
-                    <CommandInput
-                        ref="inputRef"
-                        auto-focus
-                        placeholder="Search paper..."
-                        aria-label="Search the paper"
-                        spellcheck="false"
-                        :model-value="search.query.value"
-                        @update:model-value="(q: string) => (search.query.value = q)"
-                    />
-                    <!-- UIA-F-25 / F-65: Clear shows only with a query, and it
-                         clears; dismissal is the dialog's (Esc, outside). -->
-                    <Button
-                        v-if="search.query.value"
-                        emphasis="quiet"
-                        size="sm"
-                        type="button"
-                        class="search-palette-clear"
-                        @click="clearQuery"
-                    >
-                        Clear
-                    </Button>
-                </div>
-                <CommandList>
-                    <CommandEmpty>
-                        {{
-                            search.debouncedQuery.value
-                                ? "No results"
-                                : "Search theorems, equations, figures and sections"
-                        }}
-                    </CommandEmpty>
-                    <CommandGroup
-                        v-for="group in groups"
-                        :key="group.type"
-                        :heading="TYPE_GROUPS[group.type] ?? group.type"
-                    >
-                        <CommandItem
-                            v-for="r in group.items"
-                            :key="r.key"
-                            :value="r.key"
-                            @select="search.selectResult(r)"
-                        >
-                            <PaperSearchResultRow :result="r" :query="search.debouncedQuery.value" />
-                        </CommandItem>
-                    </CommandGroup>
-                </CommandList>
-            </Command>
-            <!-- UIA-F-235: the keyboard legend is for a keyboard; a touch
-                 reader never sees it (`(hover: hover)` below). -->
-            <div class="search-palette-legend" aria-hidden="true">
-                <span class="search-palette-hint fira-code">
-                    <kbd class="kbd">&uarr;</kbd><kbd class="kbd">&darr;</kbd> navigate
-                </span>
-                <span class="search-palette-hint fira-code">
-                    <kbd class="kbd">&crarr;</kbd> select
-                </span>
-                <span class="search-palette-hint fira-code">
-                    <kbd class="kbd">esc</kbd> collapse
-                </span>
-            </div>
-        </DialogContent>
-    </Dialog>
+                Clear
+            </Button>
+        </div>
+        <CommandList>
+            <CommandEmpty>
+                {{
+                    search.debouncedQuery.value
+                        ? "No results"
+                        : "Search theorems, equations, figures and sections"
+                }}
+            </CommandEmpty>
+            <CommandGroup
+                v-for="group in groups"
+                :key="group.type"
+                :heading="TYPE_GROUPS[group.type] ?? group.type"
+            >
+                <CommandItem
+                    v-for="r in group.items"
+                    :key="r.key"
+                    :value="r.key"
+                    @select="search.selectResult(r)"
+                >
+                    <PaperSearchResultRow :result="r" :query="search.debouncedQuery.value" />
+                </CommandItem>
+            </CommandGroup>
+        </CommandList>
+        <!-- UIA-F-235: the keyboard legend is for a keyboard; a touch
+             reader never sees it (`(hover: hover)` below). -->
+        <div class="search-palette-legend" aria-hidden="true">
+            <span class="search-palette-hint fira-code">
+                <kbd class="kbd">&uarr;</kbd><kbd class="kbd">&darr;</kbd> navigate
+            </span>
+            <span class="search-palette-hint fira-code">
+                <kbd class="kbd">&crarr;</kbd> select
+            </span>
+            <span class="search-palette-hint fira-code">
+                <kbd class="kbd">esc</kbd> collapse
+            </span>
+        </div>
+    </CommandDialog>
 </template>
 
 <style scoped>
-/* What is left here is layout only: the palette's column, the Clear beside the
-   producer's input, and the legend row. Plate, scrim, input, rows, groups,
-   empty state and scroll fade are the producer's (`DialogContent`, `Command*`).
-   The inline-style geometry (`top`/`translate`/`inline-size`/`max-block-size`,
-   UIA-F-64) is gone: the palette sits where glass's dialog sits. */
-.search-palette {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
+/* What is left here is layout only: the Clear in the search row's end, and the
+   legend row. Plate, scrim, search row, list, groups, empty state and scroll
+   fade are glass's. */
 .search-palette-field {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    position: relative;
+    flex: none;
 }
 
-.search-palette-field > :first-child {
-    flex: 1;
-    min-width: 0;
+/* The query ends before the Clear. */
+.search-palette-field :deep(.command__input) {
+    padding-inline-end: 4.5rem;
+}
+
+.search-palette-clear {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--overlay-pad);
+    margin-block: auto;
 }
 
 .search-palette-legend {
     display: none;
     align-items: center;
     gap: 1rem;
-    padding-inline: 0.75rem;
+    flex: none;
+    padding: 0.25rem calc(var(--overlay-pad) + 0.75rem) var(--overlay-pad);
 }
 
 /* UIA-F-235: a keyboard legend on a keyboard-and-pointer device only. */
