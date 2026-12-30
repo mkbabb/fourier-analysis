@@ -2,7 +2,7 @@ export { coef, fromComponents, toComponents, topOf, weight } from "./spectrum.js
 export type { BasisComponent, Spectrum } from "./spectrum.js";
 export { fft, ifft } from "./fft.js";
 export { convergingLevel, resampleArcLength, spectrumOf } from "./transform.js";
-export { chainAt, evaluateAt, partialSum, samplesFor } from "./evaluate.js";
+export { chainAt, evaluateAt, partialSum, sampleCurve, samplesFor } from "./evaluate.js";
 export type { ChainOptions, Scratch } from "./evaluate.js";
 export { alignStart, circleBetween, morphSpectra } from "./morph.js";
 export { lensBlend, nearestParam } from "./lens.js";

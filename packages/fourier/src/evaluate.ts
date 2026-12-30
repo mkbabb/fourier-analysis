@@ -75,6 +75,7 @@ function amplitudeOrder(s: Spectrum): Uint32Array {
 /**
  * The curve at θ = `t`, summing the chain's first `terms` vectors (the
  * largest, as the Python `EpicycleChain` orders them); all of them by default.
+ * For the whole curve at once, `sampleCurve` costs far less than a call per point.
  */
 export function evaluateAt(s: Spectrum, t: number, terms?: number): [number, number] {
     const order = amplitudeOrder(s);
@@ -92,6 +93,52 @@ export function evaluateAt(s: Spectrum, t: number, terms?: number): [number, num
         y += re * sa + im * ca;
     }
     return [x, y];
+}
+
+/** cos and sin of 2πj/n for j < n, interleaved, for the last `n` asked for. */
+let turn = new Float64Array(0);
+function turnOf(n: number): Float64Array {
+    if (turn.length !== 2 * n) {
+        turn = new Float64Array(2 * n);
+        for (let j = 0; j < n; j++) {
+            turn[2 * j] = Math.cos((2 * Math.PI * j) / n);
+            turn[2 * j + 1] = Math.sin((2 * Math.PI * j) / n);
+        }
+    }
+    return turn;
+}
+
+/**
+ * The curve at the `n` points θ = i/n, summing the chain's first `terms`
+ * vectors (the largest; all of them by default): `evaluateAt` at each, as
+ * `[x0, y0, x1, y1, ...]`. `n` is any whole number. Every angle is a multiple
+ * of 1/n of a turn, so it reads one table and calls no sine or cosine per
+ * term. Written into `out` when given (length at least `2 · n`).
+ */
+export function sampleCurve(s: Spectrum, n: number, terms?: number, out: Float64Array = new Float64Array(2 * n)): Float64Array {
+    if (!Number.isInteger(n) || n < 1) throw new RangeError(`sampleCurve: n = ${n} is not a whole number of points`);
+    if (out.length < 2 * n) throw new RangeError(`sampleCurve: out holds ${out.length >> 1} points, not ${n}`);
+    const order = amplitudeOrder(s);
+    const count = Math.min(terms ?? order.length, order.length);
+    const w = turnOf(n);
+    out.fill(0, 0, 2 * n);
+    for (let v = 0; v < count; v++) {
+        const j = order[v]!;
+        const re = s.c[2 * j]!;
+        const im = s.c[2 * j + 1]!;
+        // Point i stands at k·i/n of a turn: walk the table by k, modulo n.
+        const step = ((frequencyAt(j) % n) + n) % n;
+        let at = 0;
+        for (let i = 0; i < n; i++) {
+            const ca = w[2 * at]!;
+            const sa = w[2 * at + 1]!;
+            out[2 * i] = out[2 * i]! + re * ca - im * sa;
+            out[2 * i + 1] = out[2 * i + 1]! + re * sa + im * ca;
+            at += step;
+            if (at >= n) at -= n;
+        }
+    }
+    return out;
 }
 
 /** How `chainAt` orders the chain's vectors, and where it writes. */
