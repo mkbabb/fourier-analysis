@@ -43,18 +43,18 @@ export function computeStableEpicycleBbox(
     spectrum: Spectrum,
     components: BasisComponent[],
     nVis: number,
-    toScreen: (x: number, y: number) => [number, number],
-    scale: number,
+    view: ViewTransform,
 ): EpicycleBbox {
+    const { screenX, screenY, scale } = view;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     let fastest = 0;
     for (let i = 0; i < nVis; i++) fastest = Math.max(fastest, Math.abs(components[i].index));
     const nSamples = Math.min(MAX_SAMPLES, Math.max(MIN_SAMPLES, SAMPLES_PER_TURN * fastest));
+    const positions = new Float64Array(2 * (nVis + 1));
     for (let s = 0; s <= nSamples; s++) {
-        const t = s / nSamples;
-        const positions = chainAt(spectrum, t, nVis);
+        chainAt(spectrum, s / nSamples, nVis, { out: positions });
         for (let i = 0; i < nVis; i++) {
-            const [ccx, ccy] = toScreen(positions[2 * i], positions[2 * i + 1]);
+            const ccx = screenX(positions[2 * i]), ccy = screenY(positions[2 * i + 1]);
             const r = components[i].amplitude * scale;
             minX = Math.min(minX, ccx - r);
             minY = Math.min(minY, ccy - r);
@@ -383,18 +383,14 @@ export function drawConnectingLine(
     epicycleAlpha: number,
 ): void {
     const { ctx } = surface;
-    const { toScreen } = view;
 
     const n = visPositions.length;
-    const [rawX, rawY] = insetView.toScreen(visPositions[n - 2], visPositions[n - 1]);
-
-    const tipSx = fit.targetCX + (rawX - fit.bboxCX) * fit.fitScale;
-    const tipSy = fit.targetCY + (rawY - fit.bboxCY) * fit.fitScale;
-    const [traceSx, traceSy] = toScreen(tipX, tipY);
+    const tipSx = fit.targetCX + (insetView.screenX(visPositions[n - 2]) - fit.bboxCX) * fit.fitScale;
+    const tipSy = fit.targetCY + (insetView.screenY(visPositions[n - 1]) - fit.bboxCY) * fit.fitScale;
 
     ctx.beginPath();
     ctx.moveTo(tipSx, tipSy);
-    ctx.lineTo(traceSx, traceSy);
+    ctx.lineTo(view.screenX(tipX), view.screenY(tipY));
     ctx.strokeStyle = withAlpha(VIZ_COLORS.fourier, 0.25);
     ctx.globalAlpha = epicycleAlpha;
     ctx.lineWidth = 1.5;
@@ -421,9 +417,8 @@ export function drawTipDot(
     alpha = 1,
 ): void {
     const { ctx } = surface;
-    const [sx, sy] = view.toScreen(tipX, tipY);
     ctx.beginPath();
-    ctx.arc(sx, sy, 9, 0, Math.PI * 2);
+    ctx.arc(view.screenX(tipX), view.screenY(tipY), 9, 0, Math.PI * 2);
     ctx.fillStyle = VIZ_COLORS.fourier;
     ctx.globalAlpha = Math.min(1, alpha);
     ctx.fill();

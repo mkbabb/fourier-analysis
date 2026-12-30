@@ -48,6 +48,26 @@ const tip = evaluateAt(s, t);          // [x, y] at θ = t
 const chain = chainAt(s, t, 40);       // [0, 0, x1, y1, ...]: the 40 largest circles, largest first
 ```
 
+`sampleCurve(s, n)` gives the curve at θ = i/n for every i below `n`, any whole
+`n`, as `evaluateAt` would point by point, but from one table of sines: use it
+for a trail or an outline.
+
+## In a frame
+
+The functions a draw calls every frame write into what you hand them, so a
+frame allocates no arrays:
+
+```ts
+const joints = new Float64Array(2 * (40 + 1));
+const scratch = { re: new Float64Array(512), im: new Float64Array(512) };
+const points = new Float64Array(2 * 512);
+
+chainAt(s, t, 40, { out: joints });
+partialSum(s, level, 512, scratch, points);
+```
+
+`sampleCurve`, `morphSpectra` and `lensBlend` take an `out` too.
+
 ## The lens
 
 `nearestParam` finds where a point sits along a sampled curve, and `lensBlend`
@@ -91,4 +111,5 @@ path (`/api/v1/`).
 
 The Python library in [fourier-analysis](https://github.com/mkbabb/fourier-analysis)
 is the reference: `spectrumOf`, `partialSum`, `evaluateAt` and `chainAt` are
-held equal to it within 1e-9 by golden fixtures.
+held equal to it within 1e-9 by golden fixtures, and `sampleCurve` to
+`evaluateAt`. Changes are in [CHANGELOG.md](CHANGELOG.md).

@@ -2,7 +2,7 @@
 import { computed, ref, watch, onMounted, onUnmounted } from "vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useAnimationStore } from "@/stores/animation";
-import { chainAt, evaluateAt, fromComponents, type Spectrum } from "@mkbabb/fourier";
+import { chainAt, fromComponents, sampleCurve, type Spectrum } from "@mkbabb/fourier";
 import { VIZ_COLORS } from "@/lib/colors";
 import { basisDisplay } from "./lib/basis-display";
 import { normalizeBasisKey } from "@/lib/basis";
@@ -489,6 +489,10 @@ function chainNow(spectrum: Spectrum, terms: number): Float64Array {
     return chainAt(spectrum, anim.t, terms, { out: chainBuf });
 }
 
+/** The Fourier curve drawn here while the server's partial sums are on their way: its points, one buffer for every frame. */
+const FALLBACK_POINTS = 800;
+const fallbackCurve = new Float64Array(2 * FALLBACK_POINTS);
+
 /*
  * `view` is the stage's transform (zoom and pan included) for everything drawn
  * on the drawing itself; `base` is the outline's own fit, which the desktop
@@ -520,7 +524,7 @@ function drawEpicycleFrame(
 
     // Trail: the fourier identity hue, at rest and on hover (the golden
     // hover re-ink was deleted at X-DS pass 1, F1-05).
-    trail.update(anim.t, tipX, tipY, anim.scrubbing, spectrum);
+    trail.update(anim.t, tipX, tipY, spectrum);
     trail.draw(s, view, trailColor, layers.trail);
 
     // The original outline, over the trail (O16 [52]).
@@ -535,7 +539,7 @@ function drawEpicycleFrame(
     const eAlpha = epicycleAlphaFromScale(currentScale);
 
     if (!stableEpicycleBbox) {
-        stableEpicycleBbox = computeStableEpicycleBbox(spectrum, components, nVis, base.toScreen, base.scale);
+        stableEpicycleBbox = computeStableEpicycleBbox(spectrum, components, nVis, base);
     }
 
     let fit: EpicycleFit | null = null;
@@ -698,13 +702,11 @@ function drawMultiBasesFrame(
             // Fallback: client-side evaluation
             const spectrum = epicycleSpectrum.value;
             const nTerms = Math.min(level, epicycleData.components.length);
-            const nEval = 800;
-            for (let i = 0; i <= nEval; i++) {
-                const tEval = i / nEval;
-                const [re, im] = evaluateAt(spectrum, tEval, nTerms);
-                const [sx, sy] = view.toScreen(re, im);
-                if (i === 0) ctx.moveTo(sx, sy);
-                else ctx.lineTo(sx, sy);
+            const points = sampleCurve(spectrum, FALLBACK_POINTS, nTerms, fallbackCurve);
+            ctx.moveTo(view.screenX(points[0]), view.screenY(points[1]));
+            for (let i = 1; i <= FALLBACK_POINTS; i++) {
+                const j = 2 * (i % FALLBACK_POINTS);
+                ctx.lineTo(view.screenX(points[j]), view.screenY(points[j + 1]));
             }
         }
         ctx.stroke();
@@ -726,7 +728,7 @@ function drawMultiBasesFrame(
         const epicycleColor = VIZ_COLORS.fourier;
 
         // Trail
-        trail.update(anim.t, tipX, tipY, anim.scrubbing, spectrum);
+        trail.update(anim.t, tipX, tipY, spectrum);
         trail.draw(s, view, epicycleColor, layers.trail);
 
         // Tip dot
@@ -741,7 +743,7 @@ function drawMultiBasesFrame(
         const eAlpha = epicycleAlphaFromScale(currentScale);
 
         if (!stableEpicycleBbox) {
-            stableEpicycleBbox = computeStableEpicycleBbox(spectrum, components, nVis, base.toScreen, base.scale);
+            stableEpicycleBbox = computeStableEpicycleBbox(spectrum, components, nVis, base);
         }
 
         let fit: EpicycleFit | null = null;
@@ -788,15 +790,8 @@ function drawMultiBasesFrame(
 watch(
     [() => store.epicycleData, () => props.activeBases.includes("fourier-epicycles")],
     () => {
-        trail.clearTrail();
         stableEpicycleBbox = null;
         baseFitCenter = null;
-
-        if (epicycleSpectrum.value) {
-            trail.precompute(epicycleSpectrum.value);
-        } else {
-            trail.reset();
-        }
 
         if (!surface.value) {
             setupCanvas();
