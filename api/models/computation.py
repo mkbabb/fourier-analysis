@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, field_validator
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from fourier_analysis.bases import FAMILIES
+
+BasisFamily = Literal["fourier", "chebyshev", "legendre"]
 
 
 class ComputeContourRequest(BaseModel):
@@ -50,6 +56,16 @@ class ComputeBasesRequest(BaseModel):
     n_points: int = 1024
     levels: list[int] | None = None
     n_eval: int = 1000
+    # The partial sums the answer carries. A client that holds the spectrum sums
+    # the Fourier levels itself, and the Legendre least-squares sum at a level is
+    # the Chebyshev one, so the page asks for ``chebyshev`` alone.
+    families: list[BasisFamily] = Field(default_factory=lambda: list(FAMILIES), min_length=1)
+
+    @field_validator("families")
+    @classmethod
+    def _canonical(cls, v: list[BasisFamily]) -> list[BasisFamily]:
+        """One spelling per set: the request keys the compute cache."""
+        return [f for f in FAMILIES if f in v]
 
 
 class EpicycleComponentDTO(BaseModel):

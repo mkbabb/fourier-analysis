@@ -56,7 +56,8 @@ from api.services.database import get_db
 # Bump when a compute algorithm changes (signature, sampling, basis function —
 # anything affecting the output). Cache hits whose entries carry a different
 # version are ignored (they get re-computed and overwrite).
-COMPUTE_VERSION = "v1"
+# v2: a curve's points are rounded to `computation.POINT_DECIMALS`.
+COMPUTE_VERSION = "v2"
 
 _CACHE_COLL = "compute_cache"
 _TTL_SECONDS = 7 * 24 * 60 * 60  # 7 days

@@ -26,7 +26,7 @@ from api.models.assets import (
     ImageJobRequest,
 )
 from api.models.shared import ContourSettings
-from api.routers.contours import series_work
+from api.routers.contours import job_stages, series_costs, series_work
 from api.routers.jobs import JobCreated, created, job_error
 from api.responses import contour_response
 from api.services import computation, jobs
@@ -371,24 +371,19 @@ async def extract_contour_doc(imageSlug: str, cs: ContourSettings) -> dict:
     )
 
 
-# The image job's bar, weighted by measured cost (giraffe.webp at the web's
-# defaults, 2026-11-14: extract 5.0-5.6 s, epicycles 0.02 s, bases 0.6-0.7 s).
-# Extraction reports its start, the drawing's five checkpoints and its end;
-# the bases report per level.
-IMAGE_JOB_STAGES: dict[str, tuple[float, float]] = {
-    "extract": (0.0, 0.85),
-    "epicycles": (0.85, 0.88),
-    "bases": (0.88, 1.0),
-}
+# What an extraction costs in seconds, beside its series (giraffe.webp at the
+# web's defaults, 2026-11-14: 5.0-5.6 s). It reports its start, the drawing's
+# five checkpoints and its end; the bases report per level.
+EXTRACT_COST = 5.0
 
 
 @router.post("/{imageSlug}/jobs", status_code=202, response_model=JobCreated)
 async def start_image_job(imageSlug: str, req: ImageJobRequest, request: Request) -> Any:
     """extract-contour, compute/epicycles and compute/bases as one job
     (TRIAGE-16 row 50): the stream carries a ``contour`` partial (the outline,
-    drawable before any series), an ``epicycles`` partial, per-level ``bases``
-    stages, and a ``result`` of ``{contour, epicycles, bases}``, each the shape
-    its synchronous route returns."""
+    drawable before any series), then the series the body asks for (an
+    ``epicycles`` partial, per-level ``bases`` stages), and a ``result`` of the
+    contour and those series, each the shape its synchronous route returns."""
     await _readable(request, imageSlug)
 
     async def work(progress: jobs.Progress) -> dict:
@@ -397,11 +392,12 @@ async def start_image_job(imageSlug: str, req: ImageJobRequest, request: Request
         contour = contour_response(doc).model_dump(mode="json")
         progress.stage("extract", 1.0)
         progress.partial("contour", contour)
-        series = await series_work(doc["contour_hash"], req.epicycles, req.bases, progress)
+        series = await series_work(doc["contour_hash"], req, progress)
         return {"contour": contour, **series}
 
     try:
-        job = jobs.registry.start("image", IMAGE_JOB_STAGES, work, job_error)
+        stages = job_stages({"extract": EXTRACT_COST, **series_costs(req)})
+        job = jobs.registry.start("image", stages, work, job_error)
     except jobs.TooManyJobs:
         return errors.rate_limited(5, detail="too many computations in progress")
     return created(job)

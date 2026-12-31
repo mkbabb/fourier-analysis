@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 
 from api.dependencies import get_contour, get_image_asset
 from api.lib.crud import errors
-from api.models.assets import SaveContourRequest, SeriesJobRequest
+from api.models.assets import ContourJobRequest, SaveContourRequest
 from api.models.computation import (
     ComputeBasesRequest,
     ComputeEpicyclesRequest,
@@ -81,6 +81,7 @@ async def bases_data(contourHash: str, req: ComputeBasesRequest) -> dict:
         "n_points": req.n_points,
         "levels": req.levels,
         "n_eval": req.n_eval,
+        "families": req.families,
     }
     cached = await compute_cache.lookup(contourHash, params, label="compute_bases")
     if cached is not None:
@@ -93,6 +94,7 @@ async def bases_data(contourHash: str, req: ComputeBasesRequest) -> dict:
         n_points=req.n_points,
         levels=req.levels,
         n_eval=req.n_eval,
+        families=req.families,
     )
     return await compute_cache.store(contourHash, params, data, label="compute_bases")
 
@@ -109,40 +111,56 @@ async def compute_bases(contourHash: str, req: ComputeBasesRequest):
 
 async def series_work(
     contourHash: str,
-    epicycles: ComputeEpicyclesRequest,
-    bases: ComputeBasesRequest,
+    req: SeriesJobRequest,
     progress: jobs.Progress,
 ) -> dict:
-    """The series half of a contour or image job: an ``epicycles`` partial (the
-    whole spectrum, which a client draws at a growing term count), then the
-    bases, whose levels report as ``bases`` stages."""
-    progress.stage("epicycles", 0.0)
-    ep = await epicycles_data(contourHash, epicycles)
-    progress.stage("epicycles", 1.0)
-    progress.partial("epicycles", ep)
-    progress.stage("bases", 0.0)
-    bs = await bases_data(contourHash, bases)
-    return {"epicycles": ep, "bases": bs}
+    """The series half of a contour or image job, each only when asked for: an
+    ``epicycles`` partial (the whole spectrum, which a client draws at a growing
+    term count), then the bases, whose levels report as ``bases`` stages."""
+    out: dict[str, Any] = {}
+    if req.epicycles is not None:
+        progress.stage("epicycles", 0.0)
+        out["epicycles"] = await epicycles_data(contourHash, req.epicycles)
+        progress.stage("epicycles", 1.0)
+        progress.partial("epicycles", out["epicycles"])
+    if req.bases is not None:
+        progress.stage("bases", 0.0)
+        out["bases"] = await bases_data(contourHash, req.bases)
+    return out
 
 
-# Weighted by measured cost (see images.IMAGE_JOB_STAGES).
-CONTOUR_JOB_STAGES: dict[str, tuple[float, float]] = {
-    "epicycles": (0.0, 0.05),
-    "bases": (0.05, 1.0),
-}
+def job_stages(costs: dict[str, float]) -> jobs.Stages:
+    """A job's bar: each stage it runs, in order, over its share of their cost
+    in seconds."""
+    total, at, stages = sum(costs.values()), 0.0, {}
+    for name, cost in costs.items():
+        stages[name] = (at / total, (at + cost) / total)
+        at += cost
+    return stages
+
+
+def series_costs(req: SeriesJobRequest) -> dict[str, float]:
+    """The series' measured costs in seconds (2026-11-14: epicycles 0.02 s,
+    bases 0.6-0.7 s), for the ones a request asks for."""
+    costs = {}
+    if req.epicycles is not None:
+        costs["epicycles"] = 0.03
+    if req.bases is not None:
+        costs["bases"] = 0.65
+    return costs
 
 
 @router.post("/{contourHash}/jobs", status_code=202, response_model=JobCreated)
-async def start_contour_job(contourHash: str, req: SeriesJobRequest) -> Any:
+async def start_contour_job(contourHash: str, req: ContourJobRequest) -> Any:
     """compute/epicycles and compute/bases as one job (an edited contour's
-    recompute): ``result`` is ``{epicycles, bases}``, each compute's ``data``."""
+    recompute): ``result`` carries the ones asked for, each compute's ``data``."""
     await get_contour(contourHash)
 
     async def work(progress: jobs.Progress) -> dict:
-        return await series_work(contourHash, req.epicycles, req.bases, progress)
+        return await series_work(contourHash, req, progress)
 
     try:
-        job = jobs.registry.start("contour", CONTOUR_JOB_STAGES, work, job_error)
+        job = jobs.registry.start("contour", job_stages(series_costs(req)), work, job_error)
     except jobs.TooManyJobs:
         return errors.rate_limited(5, detail="too many computations in progress")
     return created(job)
