@@ -175,7 +175,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
 
     async function _saveDraftNow() {
         if (!imageSlug.value) return;
-        const raw: WorkspaceDraft = structuredClone({
+        // `saveDraft` copies the record as it stands here: no second copy is made for it.
+        const draft: WorkspaceDraft = {
             imageSlug: imageSlug.value,
             contour: contour.value,
             contourSettings: toRaw(contourSettings.value),
@@ -184,8 +185,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             basesData: basesData.value,
             savedSnapshots: [...draftSnapshots],
             lastOpenedAt: new Date().toISOString(),
-        });
-        await saveDraft(raw).catch((e) => { console.warn("[draft] save failed:", e); });
+        };
+        await saveDraft(draft).catch((e) => { console.warn("[draft] save failed:", e); });
     }
 
     watch([contourSettings, animationSettings], scheduleDraftSave, { deep: true });
