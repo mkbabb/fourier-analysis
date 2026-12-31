@@ -58,7 +58,7 @@ test.describe("the document", () => {
 
     test("the paper fetches no face for a glyph the face does not have", async ({ page }) => {
         const faces: string[] = [];
-        page.on("request", (r) => /\.woff2$/.test(r.url()) && faces.push(r.url().split("/").pop()!));
+        page.on("request", (r) => r.url().endsWith(".woff2") && faces.push(r.url().split("/").pop()!));
         await page.goto(`${PROD}/paper`, { waitUntil: "load" });
         await expect(page.locator(".fourier-f").first()).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
