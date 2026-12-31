@@ -16,7 +16,8 @@ import PaperPageReadout from "./PaperPageReadout.vue";
 import { Button } from "@mkbabb/glass-ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@mkbabb/glass-ui/popover";
 import { ChevronDown, ChevronUp, Search, X } from "@lucide/vue";
-import { computed, nextTick, ref, useId, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
+import { afterPaint } from "@/lib/scheduler";
 
 const props = defineProps<{
     renderTitle: (title: string) => string;
@@ -32,6 +33,20 @@ const { sections, activeId, activeRootId, treeIndex, scrollToTop } = injectPaper
 
 const dropdownId = `floating-toc-${useId()}`;
 const floatingTocOpen = ref(false);
+/**
+ * The contents are asked for in the press and mounted after its frame: the
+ * whole tree is typeset as the panel mounts, and the bar used to stand still
+ * until it had been. The chevron turns at once.
+ */
+const tocAsked = ref(false);
+let stopOpening: (() => void) | undefined;
+function setToc(open: boolean) {
+    stopOpening?.();
+    tocAsked.value = open;
+    if (open) stopOpening = afterPaint(() => (floatingTocOpen.value = true));
+    else floatingTocOpen.value = false;
+}
+onBeforeUnmount(() => stopOpening?.());
 const searchActive = ref(false);
 const mobileSearchRef = ref<InstanceType<typeof PaperSearch> | null>(null);
 /** UIA-F-23: the whole search bar is the search's dismissal boundary. */
@@ -52,12 +67,12 @@ const activeLeaf = computed<PaperSectionData | null>(() => {
 });
 
 function handleScrollToTop() {
-    floatingTocOpen.value = false;
+    setToc(false);
     scrollToTop();
 }
 
 function openMobileSearch() {
-    floatingTocOpen.value = false;
+    setToc(false);
     searchActive.value = true;
     props.search.open();
     nextTick(() => mobileSearchRef.value?.focus());
@@ -110,13 +125,14 @@ watch(
             <!-- Normal mode: section title + search icon. `D/B-4`: the search
                  control is a real sibling `<Button>`, outside the trigger. -->
             <div v-else class="floating-toc-bar floating-toc-bar--trigger glass-resting" data-surface="opaque">
-                <Popover v-model:open="floatingTocOpen">
+                <Popover :open="floatingTocOpen" @update:open="setToc">
                     <PopoverTrigger as-child>
                         <Button
                             emphasis="quiet"
                             size="sm"
                             type="button"
                             class="floating-toc-title-btn"
+                            :data-asked="tocAsked"
                         >
                             <span class="floating-toc-section font-serif-math">
                                 <!-- X-DS pass 6 · DS-F8-C4: one crumb. The leaf's own
@@ -164,7 +180,7 @@ watch(
                         <PaperTocTree
                             :nodes="sections"
                             :render-title="renderTitle"
-                            @navigate="floatingTocOpen = false"
+                            @navigate="setToc(false)"
                         />
                     </PopoverContent>
                 </Popover>
@@ -412,7 +428,7 @@ watch(
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .floating-toc-title-btn[data-state="open"] .floating-toc-chevron {
+    .floating-toc-title-btn[data-asked="true"] .floating-toc-chevron {
         transform: rotate(180deg);
     }
 }
@@ -423,8 +439,8 @@ watch(
     .floating-toc-chevron {
         transition: opacity var(--duration-fast) var(--ease-standard);
     }
-    .floating-toc-title-btn[data-state="open"] .floating-toc-chevron:not(.chevron-pair-turned),
-    .floating-toc-title-btn:not([data-state="open"]) .chevron-pair-turned {
+    .floating-toc-title-btn[data-asked="true"] .floating-toc-chevron:not(.chevron-pair-turned),
+    .floating-toc-title-btn:not([data-asked="true"]) .chevron-pair-turned {
         opacity: 0;
     }
 }

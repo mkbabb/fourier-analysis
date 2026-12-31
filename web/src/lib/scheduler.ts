@@ -48,6 +48,21 @@ export function yieldToMain(): Promise<void> {
 }
 
 /**
+ * Run `task` once the frame in hand is on screen: a press answers in its own
+ * frame, and the heavy work it starts (a panel to mount and place) comes in the
+ * next. Returns its cancel.
+ */
+export function afterPaint(task: () => void): () => void {
+    let live = true;
+    requestAnimationFrame(() => void yieldToMain().then(() => {
+        if (live) task();
+    }));
+    return () => {
+        live = false;
+    };
+}
+
+/**
  * Apply `onItem` to each item, yielding to the main thread every `chunkSize`
  * items so a large batch never blocks paint/input. Small batches (≤ chunkSize)
  * run synchronously in one microtask — zero behaviour change at the common size.

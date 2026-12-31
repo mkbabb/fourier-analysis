@@ -322,6 +322,13 @@ const navLabel = computed(() => probeLabel.value ?? shownLabel.value);
 /** Every name the trigger can show: the five sections, and "Sections" off them. */
 const navLabels = [...tabs.map((t) => t.label), "Sections"];
 let fitRun = 0;
+/**
+ * The run the last fit measured. Under 40rem the run holds no page seats, so
+ * its key (the header's width, signed in or out) names everything in it but the
+ * fonts: opened again unchanged it has the same answer, and is not tried with
+ * six names, a layout each, as every opening lands.
+ */
+let fittedKey: string | null = null;
 
 async function fitNavLabel(): Promise<void> {
     // Collapsed, the full layer is inert and inset into the seal's circle, so
@@ -333,6 +340,7 @@ async function fitNavLabel(): Promise<void> {
     // A held run is not the route's: the next open measures it.
     const dock = dockRef.value;
     if (!dock?.expanded || dock.isTransitioning || held.value) return;
+    if (compact.value && fittedKey === fitKey) return;
     const run0 = ++fitRun;
     noteGlides();
     const shown = showNavLabel.value;
@@ -352,6 +360,7 @@ async function fitNavLabel(): Promise<void> {
     probeLabel.value = null;
     showNavLabel.value = shown;
     settleLabel(fits);
+    fittedKey = fitKey;
     await nextTick();
     if (run0 === fitRun) resumeGlides();
 }
@@ -422,7 +431,10 @@ watch(
     },
 );
 if (typeof document !== "undefined" && document.fonts) {
-    useEventListener(document.fonts, "loadingdone", () => void fitNavLabel());
+    useEventListener(document.fonts, "loadingdone", () => {
+        fittedKey = null;
+        void fitNavLabel();
+    });
 }
 
 // O16 [49] [57] (owner, 13 Nov: "it should by default be collapsed"): the dock

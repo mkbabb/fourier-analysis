@@ -98,7 +98,10 @@ const created = useTimeAgo(() => props.entry.created_at);
  */
 function focusTitle(e: Event) {
     e.preventDefault();
-    (e.target as HTMLElement | null)?.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
+    const title = (e.target as HTMLElement | null)?.querySelector<HTMLElement>("[data-initial-focus]");
+    // Focus reads the page's layout. In the press, the dialog has just been
+    // mounted and nothing is laid out yet; a frame on, it already is.
+    requestAnimationFrame(() => title?.focus({ preventScroll: true }));
 }
 </script>
 
