@@ -115,7 +115,7 @@ if [ -e "$BUILD_DIR/assets/portraits" ]; then
     exit 1
 fi
 # §0eh — refuse to ship a bundle that does not carry the API base.
-if ! grep -rqF "$VITE_API_URL" "$BUILD_DIR/assets" --include='*.js'; then
+if ! grep -rqF "$VITE_API_URL" "$BUILD_DIR/app" --include='*.js'; then
     err "built bundle does not contain the API base '$VITE_API_URL' — refusing to deploy."
     exit 1
 fi

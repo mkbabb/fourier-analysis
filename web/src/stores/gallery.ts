@@ -122,7 +122,8 @@ export const useGalleryStore = defineStore("gallery", () => {
     // Actions
 
     async function fetchNextPage() {
-        if (!hasMore.value || loadingMore.value) return;
+        // A new first page is on its way: the next one is its to name.
+        if (!hasMore.value || loading.value || loadingMore.value) return;
         loadingMore.value = true;
         try {
             const run = listRun;
@@ -145,10 +146,8 @@ export const useGalleryStore = defineStore("gallery", () => {
         }
     }
 
+    /** A new first page. The entries on screen stay until it answers. */
     async function resetAndFetch() {
-        entries.value = [];
-        nextCursor.value = null;
-        hasMore.value = true;
         loading.value = true;
         loadError.value = false;
         const run = ++listRun;
@@ -158,10 +157,16 @@ export const useGalleryStore = defineStore("gallery", () => {
             entries.value = result.items.filter((v) => v.deleted_at == null);
             nextCursor.value = result.next_cursor;
             hasMore.value = result.has_more;
-        } catch (e: any) {
+        } catch (e: unknown) {
             if (api.isAbortError(e)) return;
-            if (run === listRun) loadError.value = true;
-            errorToast({ title: "The gallery could not be loaded — try again.", description: problemDetail(e) });
+            // The page itself says so and offers Retry (`loadError`): a toast would
+            // repeat it, over the controls.
+            if (run === listRun) {
+                loadError.value = true;
+                entries.value = [];
+                nextCursor.value = null;
+                hasMore.value = true;
+            }
         } finally {
             if (run === listRun) loading.value = false;
         }

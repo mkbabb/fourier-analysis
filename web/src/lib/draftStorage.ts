@@ -1,4 +1,5 @@
 import type { WorkspaceDraft } from "./types";
+import { packNumbers, unpackNumbers } from "./packNumbers";
 
 // B.W4 — the IndexedDB draft layer is a local-first CACHE of `visibility=draft`
 // rows on the converged `visualization` entity (CRUD-CONTRACT §4), NOT a
@@ -62,11 +63,17 @@ function openDB(): Promise<IDBDatabase> {
     return dbPromise;
 }
 
+/**
+ * Save a draft as it stands at the call. Its long number lists are stored as
+ * typed arrays (`packNumbers`): the write copies the record on this thread,
+ * and as plain arrays the bases held it up for over a tenth of a second on a phone.
+ */
 export async function saveDraft(draft: WorkspaceDraft): Promise<void> {
+    const record = packNumbers(draft);
     const db = await openDB();
     return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).put(draft);
+        tx.objectStore(STORE_NAME).put(record);
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
     });
@@ -83,7 +90,7 @@ export async function loadDraft(
     return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, "readonly");
         const req = tx.objectStore(STORE_NAME).get(key);
-        req.onsuccess = () => resolve(req.result ?? undefined);
+        req.onsuccess = () => resolve(req.result ? unpackNumbers<WorkspaceDraft>(req.result) : undefined);
         req.onerror = () => reject(req.error);
     });
 }
@@ -103,7 +110,7 @@ export async function listDrafts(): Promise<WorkspaceDraft[]> {
     return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, "readonly");
         const req = tx.objectStore(STORE_NAME).getAll();
-        req.onsuccess = () => resolve(req.result ?? []);
+        req.onsuccess = () => resolve(unpackNumbers<WorkspaceDraft[]>(req.result ?? []));
         req.onerror = () => reject(req.error);
     });
 }

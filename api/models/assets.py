@@ -19,7 +19,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from api.models.computation import ComputeBasesRequest, ComputeEpicyclesRequest
 from api.models.shared import ContourSettings, AnimationSettings
@@ -83,6 +83,9 @@ class ContourAssetResponse(BaseModel):
     point_count: int
     bbox: dict[str, Any]
     image_bounds: dict[str, Any] | None = None
+    # The extraction settings that made the outline (``ContourSettings.EXTRACTION_FIELDS``);
+    # None when it was not extracted, or was stored before they were kept.
+    contour_settings: dict[str, Any] | None = None
     preview_path: str = ""
     created_at: datetime
     last_accessed_at: datetime
@@ -99,11 +102,23 @@ class ExtractContourRequest(BaseModel):
 
 
 class SeriesJobRequest(BaseModel):
-    """The series a contour job computes: compute/epicycles' and compute/bases'
-    bodies, as those routes take them."""
+    """The series a job computes on its contour: compute/epicycles' and
+    compute/bases' bodies, as those routes take them. A series left out is not
+    computed, and the result does not carry it: the bases are most of a job's
+    bytes, so the page asks for them when a polynomial basis is shown."""
 
-    epicycles: ComputeEpicyclesRequest = Field(default_factory=ComputeEpicyclesRequest)
-    bases: ComputeBasesRequest = Field(default_factory=ComputeBasesRequest)
+    epicycles: ComputeEpicyclesRequest | None = None
+    bases: ComputeBasesRequest | None = None
+
+
+class ContourJobRequest(SeriesJobRequest):
+    """A contour job's body: it has nothing to do but its series."""
+
+    @model_validator(mode="after")
+    def _some_series(self) -> ContourJobRequest:
+        if self.epicycles is None and self.bases is None:
+            raise ValueError("ask for epicycles, bases or both")
+        return self
 
 
 class ImageJobRequest(ExtractContourRequest, SeriesJobRequest):
@@ -115,8 +130,8 @@ class SaveContourRequest(BaseModel):
     points: dict[str, Any]  # {"x": list[float], "y": list[float]}
     # X·F F-D7 (FW6-G14): the contour this edit was made on. Its
     # ``image_bounds`` (the data-space rectangle the points live in) is the
-    # edit's; without one the bounds are derived from the image at the default
-    # extraction resize.
+    # edit's, and so are its extraction settings; without one the bounds are
+    # derived from the image at the default extraction resize.
     from_contour: str | None = None
 
 

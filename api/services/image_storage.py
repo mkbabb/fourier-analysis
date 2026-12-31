@@ -362,8 +362,12 @@ async def store_contour_asset(
     source: str,
     image_bounds: dict[str, Any] | None = None,
     extraction_cache_key_value: str | None = None,
+    contour_settings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Store contour points in MongoDB, deduplicating by contour_hash.
+
+    ``contour_settings`` are the extraction settings that made the outline (an
+    edit's are those of the outline it was made on); None when there were none.
 
     Returns the full document. X·F F-D7 (FW6-G14): an editor contour is
     authoritative — an extraction whose points land on its hash returns it
@@ -394,6 +398,7 @@ async def store_contour_asset(
         "point_count": len(xs),
         "bbox": bbox,
         "image_bounds": image_bounds,
+        "contour_settings": contour_settings,
         "preview_path": "",
         "points": {"x": xs, "y": ys},
         "created_at": now,

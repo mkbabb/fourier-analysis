@@ -3,6 +3,7 @@ import type { RouteLocationNormalized, RouteLocationRaw, RouteMeta, RouteRecordR
 import { Eye, FileText, LayoutGrid, Shuffle, Sigma } from "@lucide/vue";
 import { getImageMeta, getVisualization } from "@/lib/api";
 import { ApiProblem } from "@/lib/api-problem";
+import { handImage, handVisualization } from "@/lib/shareHandoff";
 
 /**
  * X.F.W14V.au6 — A2-FO-L1-25: the route table, and with it the app's one
@@ -87,6 +88,8 @@ export function sectionNav(records: readonly { meta?: RouteMeta; aliasOf?: unkno
  */
 export const HOME_PATH: SectionTab = "/paper";
 
+const visualizationView = () => import("@/components/visualization/VisualizationView.vue");
+
 const isNotFound = (e: unknown) => e instanceof ApiProblem && e.status === 404;
 
 /**
@@ -98,15 +101,18 @@ const isNotFound = (e: unknown) => e instanceof ApiProblem && e.status === 404;
  */
 async function resolveShareSlug(to: RouteLocationNormalized): Promise<RouteLocationRaw | true> {
     const slug = to.params.slug as string;
+    // Both answers open the same view: its code loads beside the question, and
+    // what the question read goes with the reader (`shareHandoff`).
+    void visualizationView().catch(() => {});
     // The view a shared link names (its query, owner 2026-11-15) goes with it.
     try {
-        await getVisualization(slug);
+        handVisualization(slug, await getVisualization(slug));
         return { path: `/v/${slug}`, query: to.query };
     } catch (e) {
         if (!isNotFound(e)) return { path: `/v/${slug}`, query: to.query };
     }
     try {
-        await getImageMeta(slug);
+        handImage(slug, await getImageMeta(slug));
         return { path: `/w/${slug}`, query: to.query };
     } catch (e) {
         return isNotFound(e) ? true : { path: `/w/${slug}`, query: to.query };
@@ -138,8 +144,7 @@ export const routes: RouteRecordRaw[] = [
     {
         path: "/v/:visualizationSlug",
         name: "visualization",
-        component: () =>
-            import("@/components/visualization/VisualizationView.vue"),
+        component: visualizationView,
         meta: {
             tab: "/visualize",
             title: "Visualize — Fourier Analysis",
@@ -151,8 +156,7 @@ export const routes: RouteRecordRaw[] = [
         path: "/w/:imageSlug?",
         name: "workspace",
         alias: ["/visualize"],
-        component: () =>
-            import("@/components/visualization/VisualizationView.vue"),
+        component: visualizationView,
         meta: {
             tab: "/visualize",
             nav: { label: "Visualize", icon: Eye, order: 1 },

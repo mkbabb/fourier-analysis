@@ -10,10 +10,12 @@ import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, HTTPException, Request, Response, UploadFile
+from fastapi import Path as PathParam
 from fastapi.responses import FileResponse, StreamingResponse
+from pymongo import ReturnDocument
 
 logger = logging.getLogger(__name__)
 
@@ -21,12 +23,13 @@ from api.config import settings
 from api.dependencies import get_image_asset, resolve_session, validate_image_slug
 from api.lib.crud import errors
 from api.models.assets import (
+    ContourAssetResponse,
     ExtractContourRequest,
     ImageAssetResponse,
     ImageJobRequest,
 )
 from api.models.shared import ContourSettings
-from api.routers.contours import series_work
+from api.routers.contours import job_stages, series_costs, series_work
 from api.routers.jobs import JobCreated, created, job_error
 from api.responses import contour_response
 from api.services import computation, jobs
@@ -297,6 +300,36 @@ async def get_image_overlay(imageSlug: str, request: Request, resize: int = 1024
     )
 
 
+#: A link's outline key: the first 12 hex digits of a ``contour_hash``, or more of it.
+ContourPrefix = Annotated[str, PathParam(pattern=r"^[0-9a-f]{12,64}$")]
+
+
+@router.get("/{imageSlug}/contours/{hashPrefix}", response_model=ContourAssetResponse)
+async def get_image_contour(
+    imageSlug: str, hashPrefix: ContourPrefix, request: Request, response: Response
+) -> ContourAssetResponse:
+    """The image's outline whose ``contour_hash`` begins with ``hashPrefix``.
+
+    A shared link names the outline it draws by a short key. The key is looked up
+    among this image's outlines only, behind the image's own read gate, so it
+    never reaches another image's. 404 when the image has none (it was never
+    made, or the janitor has pruned it): the caller then draws the image's
+    default outline. 409 when two begin alike: ask again with more digits.
+    """
+    public = await _readable(request, imageSlug)
+    found = (
+        await get_db()
+        .contours.find({"image_slug": imageSlug, "contour_hash": {"$regex": f"^{hashPrefix}"}})
+        .to_list(2)
+    )
+    if not found:
+        raise HTTPException(status_code=404, detail="Contour not found")
+    if len(found) > 1:
+        raise HTTPException(status_code=409, detail="More than one contour begins with this key")
+    response.headers["Cache-Control"] = read_gate.image_cache_control(public)
+    return contour_response(found[0])
+
+
 @router.post("/{imageSlug}/extract-contour")
 async def extract_contour(imageSlug: str, req: ExtractContourRequest, request: Request) -> Any:
     await _readable(request, imageSlug)
@@ -321,13 +354,26 @@ async def extract_contour_doc(imageSlug: str, cs: ContourSettings) -> dict:
     # Recency rides the write verbs (X·F F-D5): extraction is a use of the image.
     await touch_document("images", {"image_slug": imageSlug})
 
-    # Check extraction cache before running the expensive pipeline
+    # Check extraction cache before running the expensive pipeline. The key names
+    # the picture's bytes and the settings, so a hit records both on the outline:
+    # the picture's current slug (a pruned picture uploaded again has a new one)
+    # and the settings that make it, which a shared link reads back.
+    extraction_settings = cs.model_dump(include=set(ContourSettings.EXTRACTION_FIELDS))
     cache_key = extraction_cache_key(asset.sha256, cs)
-    existing = await db.contours.find_one({"extraction_cache_key": cache_key})
+    existing = await db.contours.find_one_and_update(
+        {"extraction_cache_key": cache_key},
+        {
+            "$set": {
+                "image_slug": imageSlug,
+                "contour_settings": extraction_settings,
+                "last_accessed_at": datetime.now(UTC),
+            }
+        },
+        return_document=ReturnDocument.AFTER,
+    )
     if existing:
-        await touch_document("contours", {"_id": existing["_id"]})
         logger.info("extraction cache hit for %s (key=%s…)", imageSlug, cache_key[:12])
-        return existing
+        return cast("dict[str, Any]", existing)
 
     with _blob_not_found_as_404():
         tmp = image_tempfile(asset)
@@ -367,28 +413,23 @@ async def extract_contour_doc(imageSlug: str, cs: ContourSettings) -> dict:
 
     return await store_contour_asset(
         xs, ys, imageSlug, source="extract", image_bounds=image_bounds,
-        extraction_cache_key_value=cache_key,
+        extraction_cache_key_value=cache_key, contour_settings=extraction_settings,
     )
 
 
-# The image job's bar, weighted by measured cost (giraffe.webp at the web's
-# defaults, 2026-11-14: extract 5.0-5.6 s, epicycles 0.02 s, bases 0.6-0.7 s).
-# Extraction reports its start, the drawing's five checkpoints and its end;
-# the bases report per level.
-IMAGE_JOB_STAGES: dict[str, tuple[float, float]] = {
-    "extract": (0.0, 0.85),
-    "epicycles": (0.85, 0.88),
-    "bases": (0.88, 1.0),
-}
+# What an extraction costs in seconds, beside its series (giraffe.webp at the
+# web's defaults, 2026-11-14: 5.0-5.6 s). It reports its start, the drawing's
+# five checkpoints and its end; the bases report per level.
+EXTRACT_COST = 5.0
 
 
 @router.post("/{imageSlug}/jobs", status_code=202, response_model=JobCreated)
 async def start_image_job(imageSlug: str, req: ImageJobRequest, request: Request) -> Any:
     """extract-contour, compute/epicycles and compute/bases as one job
     (TRIAGE-16 row 50): the stream carries a ``contour`` partial (the outline,
-    drawable before any series), an ``epicycles`` partial, per-level ``bases``
-    stages, and a ``result`` of ``{contour, epicycles, bases}``, each the shape
-    its synchronous route returns."""
+    drawable before any series), then the series the body asks for (an
+    ``epicycles`` partial, per-level ``bases`` stages), and a ``result`` of the
+    contour and those series, each the shape its synchronous route returns."""
     await _readable(request, imageSlug)
 
     async def work(progress: jobs.Progress) -> dict:
@@ -397,11 +438,12 @@ async def start_image_job(imageSlug: str, req: ImageJobRequest, request: Request
         contour = contour_response(doc).model_dump(mode="json")
         progress.stage("extract", 1.0)
         progress.partial("contour", contour)
-        series = await series_work(doc["contour_hash"], req.epicycles, req.bases, progress)
+        series = await series_work(doc["contour_hash"], req, progress)
         return {"contour": contour, **series}
 
     try:
-        job = jobs.registry.start("image", IMAGE_JOB_STAGES, work, job_error)
+        stages = job_stages({"extract": EXTRACT_COST, **series_costs(req)})
+        job = jobs.registry.start("image", stages, work, job_error)
     except jobs.TooManyJobs:
         return errors.rate_limited(5, detail="too many computations in progress")
     return created(job)

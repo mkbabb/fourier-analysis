@@ -43,13 +43,6 @@ function toHTMLElement(
 function bindRoot(value: Element | ComponentPublicInstance | null) {
     props.registerRoot(toHTMLElement(value));
 }
-
-function bindSection(
-    id: string,
-    value: Element | ComponentPublicInstance | null,
-) {
-    props.measureSection(id, toHTMLElement(value));
-}
 </script>
 
 <template>
@@ -60,17 +53,16 @@ function bindSection(
             :style="{ height: `${topSpacerPx}px` }"
         />
 
-        <div
+        <!-- §0hz.paper: the section is its own component so its slots compile
+             STABLE and scrolling never re-renders it (see
+             PaperWindowSection.vue). -->
+        <PaperWindowSection
             v-for="item in visibleItems"
             :key="item.id"
-            :ref="(el) => bindSection(item.id, el)"
+            :item="item"
+            :measure-section="measureSection"
             class="paper-window-section deferred-section"
-        >
-            <!-- §0hz.paper: the section is its own component so its slots
-                 compile STABLE and scrolling never re-renders it (see
-                 PaperWindowSection.vue). -->
-            <PaperWindowSection :item="item" />
-        </div>
+        />
 
         <div
             v-if="bottomSpacerPx > 0"
@@ -125,6 +117,17 @@ function bindSection(
        is the opaque `--card` plate), so the blend reads --card and nothing else
        changes. */
     background-color: var(--card);
+}
+
+/* A section still filling is styled and laid out a group at a time, as the
+   groups come. Skipped, it would keep that work for the frame it nears the
+   view. Whole, it is `deferred-section`'s again, and keeps its rendering. */
+.paper-window-section[data-filling] {
+    content-visibility: visible;
+    /* `visible` drops the containment `auto` gives, and with it the block
+       formatting context: the section's first margin then left it, and the page
+       moved by that margin as each section began and ended its fill. */
+    display: flow-root;
 }
 
 .paper-window-spacer {

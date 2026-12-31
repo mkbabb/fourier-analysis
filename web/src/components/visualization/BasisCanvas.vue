@@ -2,7 +2,7 @@
 import { computed, ref, watch, onMounted, onUnmounted } from "vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useAnimationStore } from "@/stores/animation";
-import { chainAt, evaluateAt, fromComponents, type Spectrum } from "@mkbabb/fourier";
+import { chainAt, fromComponents, partialSum, samplesFor, type Spectrum } from "@mkbabb/fourier";
 import { VIZ_COLORS } from "@/lib/colors";
 import { basisDisplay } from "./lib/basis-display";
 import { normalizeBasisKey } from "@/lib/basis";
@@ -591,6 +591,44 @@ function drawEpicycleFrame(
 }
 
 // ── Multi-basis mode ──
+/** A curve's points at one level, in the contour's frame. */
+interface Sum {
+    x: ArrayLike<number>;
+    y: ArrayLike<number>;
+}
+/** The two levels the Fourier curve stands between, summed once each (one inverse FFT). */
+let fourierSums = new Map<number, Sum>();
+let fourierSumsOf: Spectrum | null = null;
+function fourierSum(level: number): Sum | undefined {
+    const spectrum = epicycleSpectrum.value;
+    if (!spectrum) return undefined;
+    if (fourierSumsOf !== spectrum) {
+        fourierSumsOf = spectrum;
+        fourierSums = new Map();
+    }
+    const held = fourierSums.get(level);
+    if (held) return held;
+    const m = Math.max(1024, samplesFor(spectrum));
+    const xy = partialSum(spectrum, level, m);
+    const x = new Float64Array(m);
+    const y = new Float64Array(m);
+    for (let i = 0; i < m; i++) {
+        x[i] = xy[2 * i]!;
+        y[i] = xy[2 * i + 1]!;
+    }
+    const sum = { x, y };
+    if (fourierSums.size >= 2) fourierSums.delete(fourierSums.keys().next().value!);
+    fourierSums.set(level, sum);
+    return sum;
+}
+/** A polynomial curve comes in as its sums land, never in one frame. */
+const polynomialFades: Record<string, { strength: () => number }> = Object.fromEntries(
+    (["chebyshev", "legendre"] as const).map((basis) => [
+        basis,
+        useLayerFade(() => props.activeBases.includes(basis) && !!store.basesData, repaint),
+    ]),
+);
+
 function drawMultiBasesFrame(
     s: CanvasSurface,
     view: ViewTransform,
@@ -605,38 +643,19 @@ function drawMultiBasesFrame(
     // The original outline, drawn over the curves (O16 [52]).
     const drawOutline = () => {
         if (!layers.ghost) return;
-        let origX: number[] | undefined;
-        let origY: number[] | undefined;
-        if (basesData) {
-            origX = basesData.original.x;
-            origY = basesData.original.y;
-        } else if (epicycleData) {
-            origX = epicycleData.path.x;
-            origY = epicycleData.path.y;
-        }
-        if (origX && origY) {
-            drawGhostPath(s, view, origX, origY, false, layers.ghost, inks.foreground);
+        if (epicycleData) {
+            drawGhostPath(s, view, epicycleData.path.x, epicycleData.path.y, false, layers.ghost, inks.foreground);
         }
     };
 
     // Current level — global easing drives one continuous flow,
-    // linear interpolation between adjacent precomputed levels.
-    let level = 1;
-    let levelFrac = 0;
-    let levelNext = 1;
-    if (basesData && basesData.levels.length > 0) {
-        const levels = basesData.levels;
-        const pos = anim.easedT * (levels.length - 1);
-        const lo = Math.floor(pos);
-        const hi = Math.min(lo + 1, levels.length - 1);
-        levelFrac = pos - lo;  // linear — global easing already shaped the curve
-        level = levels[lo];
-        levelNext = levels[hi];
-    } else if (epicycleData) {
-        const components: BasisComponent[] = epicycleData.components;
-        level = Math.max(1, Math.ceil(anim.easedT * components.length));
-        levelNext = level;
-    }
+    // linear interpolation between adjacent levels.
+    const levels = store.levels;
+    const pos = anim.easedT * (levels.length - 1);
+    const lo = Math.floor(pos);
+    const levelFrac = pos - lo;  // linear — global easing already shaped the curve
+    const level = levels[lo] ?? 1;
+    const levelNext = levels[Math.min(lo + 1, levels.length - 1)] ?? level;
 
     const clipMinX = -width;
     const clipMaxX = 2 * width;
@@ -653,23 +672,21 @@ function drawMultiBasesFrame(
         // hue at full strength and one width step, against dimmed siblings.
         // No glow, no gold re-ink, no time-based alpha.
         const isHovered = hoveredBasis === basisKey;
-        if (layers.trail <= 0) continue;
+        const strength = layers.trail * (basisName === "fourier" ? 1 : (polynomialFades[basisName]?.strength() ?? 0));
+        if (strength <= 0) continue;
         ctx.beginPath();
         ctx.strokeStyle = cfg.color;
         ctx.lineWidth = isHovered ? 4 : 3;
-        ctx.globalAlpha = (isHovered ? 1 : hoveredBasis ? 0.4 : 0.85) * layers.trail;
+        ctx.globalAlpha = (isHovered ? 1 : hoveredBasis ? 0.4 : 0.85) * strength;
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
 
-        // Look up partial sum data
-        const sumsForBasis = basisName === "fourier"
-            ? basesData?.partial_sums?.fourier
-            : basesData?.partial_sums[basisName];
-        // partial_sums is typed `Record<number, {x,y}>` per the W1-ratified
-        // SCHEMA.md row; the JSON keys are stringified ints, so a numeric
-        // bracket access is type-safe and coerces correctly at runtime.
-        const sumLo = sumsForBasis?.[level];
-        const sumHi = levelFrac > 0.001 ? sumsForBasis?.[levelNext] : null;
+        // The Fourier sums are summed here, from the spectrum in hand; the
+        // polynomial ones are fetched (`store.showPolynomials`), one curve for
+        // both bases: the least-squares polynomial of a degree is unique.
+        const sumAt = basisName === "fourier" ? fourierSum : (n: number) => basesData?.partial_sums.chebyshev?.[n];
+        const sumLo = sumAt(level);
+        const sumHi = levelFrac > 0.001 ? sumAt(levelNext) : null;
 
         if (sumLo) {
             const doInterp = sumHi && sumHi.x.length === sumLo.x.length && levelFrac > 0.001;
@@ -693,18 +710,6 @@ function drawMultiBasesFrame(
                 } else {
                     ctx.lineTo(sx, sy);
                 }
-            }
-        } else if (basisName === "fourier" && epicycleData && epicycleSpectrum.value) {
-            // Fallback: client-side evaluation
-            const spectrum = epicycleSpectrum.value;
-            const nTerms = Math.min(level, epicycleData.components.length);
-            const nEval = 800;
-            for (let i = 0; i <= nEval; i++) {
-                const tEval = i / nEval;
-                const [re, im] = evaluateAt(spectrum, tEval, nTerms);
-                const [sx, sy] = view.toScreen(re, im);
-                if (i === 0) ctx.moveTo(sx, sy);
-                else ctx.lineTo(sx, sy);
             }
         }
         ctx.stroke();

@@ -8,6 +8,7 @@ import functools
 import itertools
 import multiprocessing
 import threading
+from collections.abc import Collection
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
@@ -15,7 +16,7 @@ from typing import Any, Callable
 import numpy as np
 from fastapi import HTTPException
 
-from fourier_analysis.bases import build_animation_data
+from fourier_analysis.bases import FAMILIES, build_animation_data
 from fourier_analysis.contours import ContourConfig, extract_contours, resample_arc_length
 from fourier_analysis.contours.drawing import StageReport
 from fourier_analysis.epicycles import EpicycleChain
@@ -335,6 +336,20 @@ def wire_spectrum(chain: EpicycleChain, top: int, path: np.ndarray) -> dict[str,
     return {"c": flat.tolist(), "n": n}
 
 
+# What the wire keeps of a curve's points and of an epicycle's coefficient, in
+# pixels of the extraction's frame: a thousandth of a pixel for a point, a
+# millionth for a coefficient (a chain sums hundreds of them). Full doubles were
+# most of a workspace's download and none of it could be seen.
+POINT_DECIMALS = 3
+COEFFICIENT_DECIMALS = 6
+
+
+def points(values: np.ndarray) -> list[float]:
+    """A curve's coordinates as the wire carries them."""
+    out: list[float] = np.round(values, POINT_DECIMALS).tolist()
+    return out
+
+
 async def compute_epicycles(
     xs: list[float],
     ys: list[float],
@@ -349,9 +364,12 @@ async def compute_epicycles(
         components = [
             {
                 "index": c.frequency,
-                "coefficient": [c.coefficient.real, c.coefficient.imag],
-                "amplitude": c.amplitude,
-                "phase": c.phase,
+                "coefficient": [
+                    round(c.coefficient.real, COEFFICIENT_DECIMALS),
+                    round(c.coefficient.imag, COEFFICIENT_DECIMALS),
+                ],
+                "amplitude": round(c.amplitude, COEFFICIENT_DECIMALS),
+                "phase": round(c.phase, COEFFICIENT_DECIMALS),
             }
             for c in chain.components
         ]
@@ -362,8 +380,8 @@ async def compute_epicycles(
         return {
             "n_components": len(components),
             "components": components,
-            "trace": {"x": trace.real.tolist(), "y": trace.imag.tolist()},
-            "path": {"x": path.real.tolist(), "y": path.imag.tolist()},
+            "trace": {"x": points(trace.real), "y": points(trace.imag)},
+            "path": {"x": points(path.real), "y": points(path.imag)},
         }
 
     return await submit_compute_job("epicycles", _run)
@@ -376,6 +394,7 @@ async def compute_bases(
     n_points: int = 1024,
     levels: list[int] | None = None,
     n_eval: int = 1000,
+    families: Collection[str] = FAMILIES,
 ) -> dict[str, Any]:
     def _run():
         path = contour_path([np.array(xs) + 1j * np.array(ys)], n_points)
@@ -385,6 +404,8 @@ async def compute_bases(
             levels=levels,
             n_eval=n_eval,
             on_level=lambda done, total: jobs.report("bases", done / total, done=done, total=total),
+            families=families,
+            decimals=POINT_DECIMALS,
         )
 
     return await submit_compute_job("bases", _run)

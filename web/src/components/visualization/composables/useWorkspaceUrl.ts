@@ -5,6 +5,7 @@ import { useAnimationStore } from "@/stores/animation";
 import { CONTOUR_DEFAULTS } from "@/lib/defaults";
 import { DEFAULT_ANIMATION_EASING } from "@/lib/easings";
 import { sameBases, withEpicycles, type BasisKey } from "@/lib/basis";
+import { useAtRest } from "@/composables/useAtRest";
 import { isOwnWrite, pageOf, writeParams } from "@/lib/urlState";
 import { formatWorkspaceQuery, parseWorkspaceQuery } from "../lib/workspace-query";
 
@@ -98,10 +99,13 @@ export function useWorkspaceUrl(nHarmonics: Ref<number>, activeBases: Ref<string
     );
 
     // ── Writes ──
-    watch(nHarmonics, (n) => {
+    // The budget is a slider: its write is a navigation, so it waits for the hand to let go.
+    const budgetSet = useAtRest(() => {
         if (base.n === null) return;
+        const n = nHarmonics.value;
         write(formatWorkspaceQuery({ n: n === base.n ? null : n }));
     });
+    watch(nHarmonics, budgetSet.changed);
     watch(
         () => anim.speed,
         (s) => {

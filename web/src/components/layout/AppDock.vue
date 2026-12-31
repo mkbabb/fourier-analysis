@@ -51,7 +51,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@mkbabb/gla
 import { Popover, PopoverContent } from "@mkbabb/glass-ui/popover";
 import { Separator } from "@mkbabb/glass-ui/separator";
 import { Button } from "@mkbabb/glass-ui/button";
-import { ScrollProgressRim } from "@mkbabb/glass-ui/scroll-progress-rim";
+import DockProgressRim from "./DockProgressRim.vue";
 import { Tooltip } from "@/components/ui/tooltip";
 import { usePageScroll } from "@/composables/usePageScroll";
 import { safeGetItem, safeSetItem, safeStorage } from "@/composables/useSafeStorage";
@@ -322,6 +322,13 @@ const navLabel = computed(() => probeLabel.value ?? shownLabel.value);
 /** Every name the trigger can show: the five sections, and "Sections" off them. */
 const navLabels = [...tabs.map((t) => t.label), "Sections"];
 let fitRun = 0;
+/**
+ * The run the last fit measured. Under 40rem the run holds no page seats, so
+ * its key (the header's width, signed in or out) names everything in it but the
+ * fonts: opened again unchanged it has the same answer, and is not tried with
+ * six names, a layout each, as every opening lands.
+ */
+let fittedKey: string | null = null;
 
 async function fitNavLabel(): Promise<void> {
     // Collapsed, the full layer is inert and inset into the seal's circle, so
@@ -333,6 +340,7 @@ async function fitNavLabel(): Promise<void> {
     // A held run is not the route's: the next open measures it.
     const dock = dockRef.value;
     if (!dock?.expanded || dock.isTransitioning || held.value) return;
+    if (compact.value && fittedKey === fitKey) return;
     const run0 = ++fitRun;
     noteGlides();
     const shown = showNavLabel.value;
@@ -352,6 +360,7 @@ async function fitNavLabel(): Promise<void> {
     probeLabel.value = null;
     showNavLabel.value = shown;
     settleLabel(fits);
+    fittedKey = fitKey;
     await nextTick();
     if (run0 === fitRun) resumeGlides();
 }
@@ -422,7 +431,13 @@ watch(
     },
 );
 if (typeof document !== "undefined" && document.fonts) {
-    useEventListener(document.fonts, "loadingdone", () => void fitNavLabel());
+    useEventListener(document.fonts, "loadingdone", (e: FontFaceSetLoadEvent) => {
+        // The maths fonts arrive with the paper and set no name here. Answering
+        // them ran the six trials, each a forced layout, inside the page change.
+        if (e.fontfaces.every((f) => /^["']?KaTeX_/.test(f.family))) return;
+        fittedKey = null;
+        void fitNavLabel();
+    });
 }
 
 // O16 [49] [57] (owner, 13 Nov: "it should by default be collapsed"): the dock
@@ -596,9 +611,9 @@ function onAboutFocus(e: Event) {
 function onAboutFocusOutside(e: Event) {
     if (signInPending.value) e.preventDefault();
 }
-/** The rim: a page's own measure (a job on the stage), else its reading progress. */
+/** Whether the page has a measure for the rim. The value itself is `DockProgressRim`'s to read. */
 const dockProgress = useDockProgress();
-const rimValue = computed(() => dockProgress.value ?? pageScroll.progress.value);
+const hasRim = computed(() => (dockProgress.value ?? pageScroll.progress.value) !== null);
 // The page's seats change the run's width, so the label's fit is read again.
 watch(pageSeats, () => {
     rememberedFit();
@@ -781,8 +796,8 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
                 <FourierMark />
             </template>
         </GlassDock>
-        <Teleport v-if="dockEl && rimValue !== null" :to="dockEl">
-            <ScrollProgressRim edge="border" :value="rimValue" :stops="pageScroll.progressStops.value" class="dock-progress" />
+        <Teleport v-if="dockEl && hasRim" :to="dockEl">
+            <DockProgressRim class="dock-progress" />
         </Teleport>
     </header>
 </template>

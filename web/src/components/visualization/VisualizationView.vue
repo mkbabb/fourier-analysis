@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { EditorState } from "./lib/editor-state";
-import { ref, shallowRef, computed, watch, nextTick, useTemplateRef, provide, h } from "vue";
+import { ref, shallowRef, computed, watch, nextTick, onScopeDispose, useTemplateRef, provide, h } from "vue";
 import { watchDebounced, useElementSize, useEventListener } from "@vueuse/core";
 import { useWorkspaceForm } from "@/composables/useWorkspaceForm";
 import { useWorkspacePane, PANE_KEY } from "@/composables/useWorkspacePane";
@@ -43,6 +43,7 @@ import {
     DialogDescription,
     DialogFooter,
 } from "@mkbabb/glass-ui/dialog";
+import { normalizeBasisKey } from "@/lib/basis";
 import { jobProgressValue, jobStageLabel } from "@/lib/jobProgress";
 import { Skeleton } from "@mkbabb/glass-ui";
 
@@ -117,6 +118,15 @@ const { nHarmonics, nPoints } = useWorkspaceLoader(activeBases, {
     bases: () => urlLink.bases(),
 });
 Object.assign(urlLink, useWorkspaceUrl(nHarmonics, activeBases).link);
+
+// The polynomial sums are fetched for the stage that draws them (a link's bases
+// count from the start: they open with the first drawing).
+watch(
+    () => (store.epicycleData ? activeBases.value : (urlLink.bases() ?? activeBases.value)).some((b) => normalizeBasisKey(b) !== "fourier"),
+    (shown) => store.showPolynomials(shown),
+    { immediate: true },
+);
+onScopeDispose(() => store.showPolynomials(false));
 
 // ── Persist animation settings to workspace on change ──
 watchDebounced(

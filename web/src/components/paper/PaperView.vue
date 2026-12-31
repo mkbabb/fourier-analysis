@@ -8,6 +8,7 @@ import {
     useSidebarFollow,
     useVirtualSectionWindow,
 } from "@mkbabb/latex-paper/vue";
+import "@/styles/katex.css";
 import "@mkbabb/latex-paper/theme";
 import { useSidebarState } from "@mkbabb/glass-ui/sidebar";
 import { useDebounceFn, useMediaQuery } from "@vueuse/core";
@@ -16,7 +17,9 @@ import PaperTocDrawer from "./PaperTocDrawer.vue";
 import PaperArticleWindow from "./PaperArticleWindow.vue";
 import PaperSearchModal from "./search/PaperSearchModal.vue";
 import { PAPER_TOC_KEY, assertSectionRampFits, sectionColorVar, type PaperTocModel } from "./paperToc";
-import { useScrollNavigation } from "./useScrollNavigation";
+import { REACH_STEPS, useScrollNavigation } from "./useScrollNavigation";
+import { createStagedMounts, STAGED_MOUNTS } from "./stagedMounts";
+import { placeToOpen, rememberPlace } from "./readingPlace";
 import { usePaperSearch } from "./search/usePaperSearch";
 // One specifier, one import — the type used to arrive on a second `import type`
 // line from the same module (`no-duplicate-imports`, TS6133 when it fell dead).
@@ -27,7 +30,7 @@ import {
     extractedMacros,
     type PaperSectionData,
 } from "@/lib/paperContent";
-import { ref, computed, provide, onMounted, onUnmounted, nextTick, watch } from "vue";
+import { ref, computed, provide, onBeforeUnmount, onMounted, onUnmounted, nextTick, watch } from "vue";
 import { Button } from "@mkbabb/glass-ui/button";
 import { Card } from "@mkbabb/glass-ui/card";
 import { usePageScroll } from "@/composables/usePageScroll";
@@ -73,16 +76,23 @@ const paperContext: PaperContext = {
 
 provide(PAPER_CONTEXT, paperContext);
 
-const SCROLL_POS_KEY = "paper-active-section";
 /** The lg breakpoint the sidebar and the floating ToC split on (UIA-F-22). */
 const isDesktop = useMediaQuery("(min-width: 1024px)");
+
+/** How far ahead of the reader, each way, a section is mounted. On a phone it is
+ *  two views, so a flick stays over drawn paper while the sections ahead fill
+ *  in idle slices (`stagedMounts.ts`). Read at each scroll, as the port resizes. */
+const lead = () => (isDesktop.value ? 720 : Math.max(720, scrollViewportHeightPx.value * 2));
+
+/** How much of that lead the window mounts, from 0 (what is in view) to `REACH_STEPS`. */
+let reach = REACH_STEPS;
 
 const {
     visibleItems,
     topSpacerPx,
     bottomSpacerPx,
     measureSection,
-    ensureTargetWindow,
+    ensureTargetWindow: ensureWindow,
     getOffsetFor,
     activeId,
     activeRootId,
@@ -97,12 +107,43 @@ const {
     // 0.3.0 a section mounted this far ahead was still skipped by
     // `content-visibility`, its placeholder height went into the spacers, and
     // the content jumped by up to 2786px at 1440 when it left the window.
-    overscanBeforePx: 720,
-    overscanAfterPx: 720,
+    // The window reads these each time it is worked out. A far jump narrows them
+    // and widens them again a step a frame (`setReach`), what is below the target first.
+    get overscanBeforePx() {
+        return reach < 2 ? 0 : lead();
+    },
+    get overscanAfterPx() {
+        return Math.min(1, reach / 2) * lead();
+    },
     leadingOffsetPx: sectionStartOffsetPx,
-    warmTargetBefore: 2,
-    warmTargetAfter: 3,
+    get warmTargetBefore() {
+        return Math.max(0, reach - 1);
+    },
+    get warmTargetAfter() {
+        return reach;
+    },
 });
+
+const stagedMounts = createStagedMounts({
+    topOf: (item) => getOffsetFor(item.id),
+    heightOf: (item) => {
+        const next = flatSections[item.index + 1];
+        const from = getOffsetFor(item.id);
+        const to = next ? getOffsetFor(next.id) : null;
+        return from === null || to === null ? item.estimatedHeight : to - from;
+    },
+    view: () => {
+        const top = (scrollContainer.value?.scrollTop ?? 0) - sectionStartOffsetPx.value;
+        return { top, bottom: top + (scrollContainer.value?.clientHeight ?? window.innerHeight) };
+    },
+});
+provide(STAGED_MOUNTS, stagedMounts);
+
+/** A jump's window: its sections, and any still filling, are mounted whole, for the landing is measured from them. */
+function ensureTargetWindow(id: string) {
+    stagedMounts.whole();
+    ensureWindow(id);
+}
 
 useClickDelegate({
     container: scrollContainer,
@@ -146,13 +187,16 @@ const ownerSectionByTargetId = (() => {
     return map;
 })();
 
-const { navigateTo, navigateBack, scrollToTop, performScroll, navStack } = useScrollNavigation({
+const { navigateTo, navigateBack, scrollToTop, performScroll, restorePlace, navStack } = useScrollNavigation({
     scrollContainer,
     contentStartOffsetPx: sectionStartOffsetPx,
     activeId,
     ensureTargetWindow,
     getOffsetFor,
     recalculate,
+    setReach: (step) => {
+        reach = step;
+    },
     resolveOwningSection: (id) => ownerSectionByTargetId.get(id) ?? null,
 });
 
@@ -207,30 +251,31 @@ const paperRootStyle = computed(() =>
 );
 let scrollContainerResizeObserver: ResizeObserver | null = null;
 
-// X.F.W14.u — UIA-F-20: the section to restore is read HERE, synchronously in
-// setup, before the persisting watcher below runs. That watcher is `immediate`
-// and the first section is active at mount, so it removed the saved key ~40 ms
-// before `onMounted`'s restore read it back — the restore always read `null`
-// and the paper reopened at the top. The watcher keeps persisting as the
-// reader scrolls; the restore consumes the value it had at entry.
-let restoreSectionId: string | null = null;
-try {
-    restoreSectionId = sessionStorage.getItem(SCROLL_POS_KEY);
-} catch {}
-
 /*
  * Owner, 2026-11-15: "Each page should have state defined in the URL". The
  * section being read is `s=<section id>` (omitted at the paper's first
  * section): a link opens the paper there, and the reading position writes it
  * as the reader goes, by replace (scrolling never fills the history). The
- * clean `/paper` still reopens where this tab last read (the session's copy).
+ * clean `/paper` still reopens where this tab last read (`readingPlace.ts`).
  */
 const route = useRoute();
 const router = useRouter();
 const ownPage = pageOf(route);
 const isSection = (id: string | undefined): id is string => !!id && flatSections.some((s) => s.id === id);
 const linkedSection = rawOf(route.query, "s");
-if (isSection(linkedSection)) restoreSectionId = linkedSection;
+// X.F.W14.u — UIA-F-20: read HERE, synchronously in setup, before the watcher
+// below notes the first section, which is the active one at mount.
+const opening = placeToOpen(isSection(linkedSection) ? linkedSection : null);
+
+/** Where the scroller last stood (its own scroll event's reading); null until it is first read. */
+let readTop: number | null = null;
+/** Note the line being read: the section, and how far into it the view's top is. */
+function notePlace() {
+    const id = activeId.value;
+    if (!id || readTop === null) return;
+    const start = getOffsetFor(id);
+    rememberPlace(readTop <= 0 || start == null ? null : { id, into: Math.round(readTop - sectionStartOffsetPx.value - start) });
+}
 const writeSection = useDebounceFn((id: string) => {
     writeParams(router, { s: id === flatSections[0]?.id ? undefined : id }, false, ownPage);
 }, 400);
@@ -252,11 +297,7 @@ watch(
         const page = pageMap[id];
         if (page !== undefined) currentPage.value = page;
         writeSection(id);
-        // Don't persist the first section — it's the top of the page
-        try {
-            if (id === flatSections[0]?.id) sessionStorage.removeItem(SCROLL_POS_KEY);
-            else sessionStorage.setItem(SCROLL_POS_KEY, id);
-        } catch {}
+        notePlace();
     },
     { immediate: true },
 );
@@ -275,6 +316,8 @@ watch(
 // transition is the producer's, and its PRM arm zeroes it) — `G-F4-PRM-CLOCK`
 // holds: under reduced motion the rim still reads the true position.
 const readingProgress = ref(0);
+/** Off the top. The template reads this, not the progress, so a scroll never renders the view. */
+const scrolled = computed(() => readingProgress.value > 0);
 // X-DS DS-F4R-C6: the rim is in the ONE hue of the chapter being read (the
 // ToC's `--toc-accent` for that chapter, through the rim's own `stops`), so it
 // ties to the rail and the readout, not glass's default rainbow, whose red
@@ -290,8 +333,9 @@ function writeProgress() {
     progressRaf = 0;
     const s = scrollContainer.value;
     if (!s) return;
+    readTop = s.scrollTop;
     const max = s.scrollHeight - s.clientHeight;
-    readingProgress.value = max > 0 ? Math.min(1, Math.max(0, s.scrollTop / max)) : 0;
+    readingProgress.value = max > 0 ? Math.min(1, Math.max(0, readTop / max)) : 0;
     pageScroll.progress.value = readingProgress.value;
 }
 function onProgressScroll() {
@@ -413,12 +457,10 @@ onMounted(() => {
         queueSidebarFollow(true);
         armProgress();
 
-        // Restore scroll position from session (skip first section — that's the top)
-        const saved = restoreSectionId;
-        if (saved && saved !== flatSections[0]?.id && flatSections.some((s) => s.id === saved)) {
-            performScroll(saved);
-        }
+        // Open on the line last read, or on the section a link names.
+        if (opening && isSection(opening.id)) restorePlace(opening.id, opening.into);
     });
+    window.addEventListener("pagehide", notePlace);
     window.addEventListener("resize", handleWindowResize);
     window.addEventListener("keydown", handleGlobalKeydown);
 });
@@ -438,9 +480,12 @@ watch([scrollContainer, sectionWindowRoot], ([scroller, root]) => {
     });
 });
 
+onBeforeUnmount(notePlace);
 onUnmounted(() => {
+    window.removeEventListener("pagehide", notePlace);
     scrollContainerResizeObserver?.disconnect();
     disarmProgress();
+    stagedMounts.dispose();
     window.removeEventListener("resize", handleWindowResize);
     window.removeEventListener("keydown", handleGlobalKeydown);
 });
@@ -448,7 +493,7 @@ onUnmounted(() => {
 
 <template>
     <div class="paper-root" :style="paperRootStyle">
-        <div ref="scrollContainer" class="paper-scroll" :data-scrolled="readingProgress > 0 || undefined">
+        <div ref="scrollContainer" class="paper-scroll" :data-scrolled="scrolled || undefined">
             <!-- Mobile floating TOC bar -->
             <!-- UIA-F-162: content first. The floating bar is the phone's one
                  ToC from the top of the paper (the inline chapter list it used

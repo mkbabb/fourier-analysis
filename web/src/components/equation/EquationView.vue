@@ -148,6 +148,7 @@ import { ref, shallowRef, computed, watch, onScopeDispose, useTemplateRef, h } f
 import { useRoute, useRouter } from "vue-router";
 import { formatEquationQuery, hasEquationState, parseEquationQuery, type EquationView as EquationUrlView } from "@/lib/equation/query";
 import { isOwnWrite, pageOf, writeParams } from "@/lib/urlState";
+import { useAtRest } from "@/composables/useAtRest";
 import { PAGE_TOOLS_COMPACT, providePageTools } from "@/composables/usePageTools";
 import EquationTools from "./EquationTools.vue";
 import PlotToolsDock from "./PlotToolsDock.vue";
@@ -540,10 +541,11 @@ function writeView(view: Partial<EquationUrlView>, push = false) {
 }
 // The clean link restored the reader's last session: the URL now names it.
 if (!fromUrl) writeView(currentView());
-// Typing settles before it is written; a drag of the domain or the count, and
-// the sweep, replace; the toggles and menus push (Back undoes them).
+// Typing settles before it is written; a drag of the domain or the count
+// replaces once the hand lets go, and the sweep replaces; the toggles and menus push (Back undoes them).
 watchDebounced(expression, (f) => writeView({ f }), { debounce: 400 });
-watch([domainStart, domainEnd, nHarmonics], ([a, b, n]) => writeView({ a, b, n }));
+const inputsSet = useAtRest(() => writeView({ a: domainStart.value, b: domainEnd.value, n: nHarmonics.value }));
+watch([domainStart, domainEnd, nHarmonics], inputsSet.changed);
 watch(sweep, (at) => writeView({ s: at }));
 watch([autoHarmonics, notation, eqMode, showOriginal, showHarmonics], ([auto, nt, m, orig, harm]) =>
     writeView({ auto, nt, m, orig, harm }, true),

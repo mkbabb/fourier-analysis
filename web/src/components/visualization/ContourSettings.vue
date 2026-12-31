@@ -139,6 +139,9 @@ let lastExtractionKey: string | null = null;
  * for (UIA-F-15's held-recompute case, CI 42203111771 and 42236673174).
  */
 async function runRecompute() {
+    // The settings this run is made with: a change made while it is in flight
+    // is not yet computed, and the settings watcher takes it up.
+    const key = currentComputeKey();
     store.beginCompute();
     store.computeError = null;
     try {
@@ -147,7 +150,7 @@ async function runRecompute() {
             n_harmonics: props.nHarmonics,
             n_points: props.nPoints,
         };
-        if (await store.computeContour()) lastComputedKey = currentComputeKey();
+        if (await store.computeContour()) lastComputedKey = key;
     } finally {
         store.endCompute();
     }
@@ -155,6 +158,8 @@ async function runRecompute() {
 
 async function runCompute() {
     if (!store.imageMeta) return;
+    const key = currentComputeKey();
+    const extractionKey = currentExtractionKey();
 
     store.beginCompute();
     store.computeError = null;
@@ -177,8 +182,8 @@ async function runCompute() {
         // O16 frame 50: one image job extracts the outline and computes both
         // series, streaming each piece to the stage as it lands.
         if (await store.computeImage()) {
-            lastComputedKey = currentComputeKey();
-            lastExtractionKey = currentExtractionKey();
+            lastComputedKey = key;
+            lastExtractionKey = extractionKey;
         }
     } finally {
         store.endCompute();
@@ -216,8 +221,11 @@ watch(
         lastExtractionKey = store.contour ? currentExtractionKey() : null;
         suppressSettingsRecompute = true;
 
+        // A contour already in hand (a saved piece's, a draft's) is computed as
+        // it stands: it may have been drawn by hand, and it was already found.
         if (!store.epicycleData && !store.basesData && !store.computing) {
-            runCompute();
+            if (store.contour) runRecompute();
+            else runCompute();
         }
     },
     { immediate: true },

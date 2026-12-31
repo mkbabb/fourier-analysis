@@ -34,12 +34,14 @@
              it) is in view; there is no scroller, so no fading edge.
              UIA-F-208: mid-morph the tiles are disabled, not silently dropped. -->
         <div
+            ref="grid"
             class="grid"
-            :style="{ '--levels-per-row': Math.ceil(levels.length / 2) }"
+            :style="{ '--levels-per-row': Math.ceil(shown.length / 2) }"
         >
             <Button
-                v-for="(level, index) in levels"
+                v-for="(level, index) in shown"
                 :key="level"
+                :data-level="level"
                 emphasis="quiet"
                 class="grid-cell"
                 :class="{
@@ -72,10 +74,11 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import { Button } from "@mkbabb/glass-ui/button";
 import { Card } from "@mkbabb/glass-ui/card";
 import SliderControl from "@/components/ui/SliderControl.vue";
+import { useTileGlide } from "./useTileGlide";
 import { svgPathOf } from "@mkbabb/fourier";
 import {
     interpolateAtHarmonicLevel,
@@ -98,6 +101,8 @@ const props = defineProps<{
     disabled?: boolean;
 }>();
 
+
+const { shown } = useTileGlide(useTemplateRef<HTMLElement>("grid"), () => props.levels);
 
 const emit = defineEmits<{
     "update:lowLevel": [value: number];
@@ -165,8 +170,10 @@ let drawTimer: ReturnType<typeof setTimeout> | undefined;
 let drawFrame = 0;
 onMounted(() => {
     const step = () => {
-        drawn.value = Math.min(props.levels.length, drawn.value + PER_FRAME);
-        if (drawn.value < props.levels.length) drawFrame = requestAnimationFrame(step);
+        drawn.value += PER_FRAME;
+        if (drawn.value < shown.value.length) drawFrame = requestAnimationFrame(step);
+        // All are in: a level added later draws with its tile.
+        else drawn.value = Infinity;
     };
     drawTimer = setTimeout(() => (drawFrame = requestAnimationFrame(step)), ROUTE_FADE_MS);
 });
@@ -237,7 +244,10 @@ function getPath(level: number): string {
    fading edges (UIA-F-210), its snap and its scroll-into-view are deleted:
    nothing is hidden, so nothing has to say it continues. */
 .grid {
+    position: relative;
     display: grid;
+    /* While its height glides between two counts, the rows keep their own. */
+    align-content: start;
     grid-template-columns: repeat(var(--levels-per-row), minmax(0, 1fr));
     gap: 0.5rem;
 }

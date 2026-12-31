@@ -14,6 +14,8 @@ import * as api from "@/lib/api";
 import { CARRIED_VIEW_KEYS } from "@/components/visualization/lib/workspace-query";
 import { ApiProblem, isOwnerRequired, problemMessage } from "@/lib/api-problem";
 import { saveDraft, loadDraft, listDrafts } from "@/lib/draftStorage";
+import { harmonicLevels } from "@/lib/harmonicLevels";
+import { takeImage, takeVisualization } from "@/lib/shareHandoff";
 import {
     defaultContourSettings,
     defaultAnimationSettings,
@@ -40,6 +42,13 @@ export interface SavedVisualizationRef {
 /** The drawing so far, while a job finds it: lines of points `[x0, y0, x1, y1, ...]` in the contour's frame. */
 export interface Sketch {
     lines: Float64Array[];
+}
+
+/** A compute job's answer: the outline an image job found, and the series it was asked for. */
+interface SeriesResult {
+    contour?: ContourAsset;
+    epicycles?: EpicycleData;
+    bases?: AnimationData;
 }
 
 /**
@@ -130,6 +139,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     // The current compute job's generation: a later job, a load or an
     // invalidation bumps it, so a superseded job's partials and answer are dropped.
     let jobRevision = 0;
+    let jobsRunning = 0;
 
     // Depth counter so `computing` stays true across sequential async steps
     let _computeDepth = 0;
@@ -175,7 +185,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
 
     async function _saveDraftNow() {
         if (!imageSlug.value) return;
-        const raw: WorkspaceDraft = structuredClone({
+        // `saveDraft` copies the record as it stands here: no second copy is made for it.
+        const draft: WorkspaceDraft = {
             imageSlug: imageSlug.value,
             contour: contour.value,
             contourSettings: toRaw(contourSettings.value),
@@ -184,8 +195,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             basesData: basesData.value,
             savedSnapshots: [...draftSnapshots],
             lastOpenedAt: new Date().toISOString(),
-        });
-        await saveDraft(raw).catch((e) => { console.warn("[draft] save failed:", e); });
+        };
+        await saveDraft(draft).catch((e) => { console.warn("[draft] save failed:", e); });
     }
 
     watch([contourSettings, animationSettings], scheduleDraftSave, { deep: true });
@@ -249,7 +260,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         const rev = ++revision.value;
         try {
             const [meta, draft] = await Promise.all([
-                api.getImageMeta(slug),
+                takeImage(slug) ?? api.getImageMeta(slug),
                 loadDraft(slug),
             ]);
             if (revision.value !== rev) return;
@@ -286,6 +297,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 epicycleData.value = null;
                 basesData.value = null;
             }
+            // A draft may hold the drawing without the sums its bases ask for.
+            ensurePolynomials();
             // Save draft immediately so gallery shows this workspace
             await _saveDraftNow();
         } catch (e: unknown) {
@@ -312,13 +325,25 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         api.abortInflight(["computeJob", "getContour"]);
         const rev = ++revision.value;
         try {
-            const { data: viz, etag } = await api.getVisualization(slug);
+            const { data: viz, etag } = takeVisualization(slug) ?? (await api.getVisualization(slug));
             if (revision.value !== rev) return;
             api.recordView(viz.slug); // X·F F-D5: the open counts; the GET never writes
             visualizationSlug.value = viz.slug;
             visualizationETag.value = etag;
-            const meta = await api.getImageMeta(viz.image_slug);
+            // The picture's details and the outline are asked for together. The
+            // outline is in hand before the picture is announced (`imageMeta`),
+            // so the series are computed on the outline that was saved, never on
+            // a fresh extraction (`ContourSettings`).
+            const [meta, contourAsset] = await Promise.all([
+                api.getImageMeta(viz.image_slug),
+                api.getContour(viz.contour_hash),
+            ]);
             if (revision.value !== rev) return;
+            if (contour.value?.contour_hash !== contourAsset.contour_hash) {
+                epicycleData.value = null;
+                basesData.value = null;
+            }
+            contour.value = markRaw(contourAsset);
             imageSlug.value = viz.image_slug;
             imageMeta.value = meta;
             // SP-13 — the same seam on the server path. `Visualization` is a
@@ -327,10 +352,6 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             // IndexedDB draft has: none.
             contourSettings.value = coerceContourSettings(viz.contour_settings);
             animationSettings.value = coerceAnimationSettings(viz.animation_settings);
-            // Load the contour asset (FK kept under the convergence).
-            const contourAsset = await api.getContour(viz.contour_hash);
-            if (revision.value !== rev) return;
-            contour.value = markRaw(contourAsset);
         } catch (e: unknown) {
             if (!api.isAbortError(e))
                 error.value = problemMessage(e, LOAD_FALLBACK.visualization);
@@ -350,10 +371,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
      * O16 (owner frame 50: "this should be async and provide realtime updates
      * as progress completes ... and see if we can visualize it too"). The
      * computes are compute jobs (docs/api/compute-jobs.md): an image job
-     * extracts the outline and computes both series; a contour job computes
-     * both series for a contour already in hand. Their partials land on the
-     * stage as they arrive (the outline first, then the epicycles, then the
-     * bases with the answer), and `job` carries the stage and fraction the
+     * extracts the outline and computes its series; a contour job computes the
+     * series of a contour already in hand. Their partials land on the stage as
+     * they arrive (the outline first, then the epicycles), and `job` carries the stage and fraction the
      * progress line reads. One abort key: a later job, a new load or an
      * unmount closes the stream and cancels the job on the server.
      */
@@ -366,16 +386,26 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         };
     }
 
+    /**
+     * The polynomial sums' request. One family serves both: the least-squares
+     * polynomial of a degree is one curve, whichever basis spells it. The
+     * Fourier sums are the stage's own, from the spectrum (`BasisCanvas`).
+     */
     function basesParams() {
         const n = contourSettings.value.n_harmonics;
-        const steps = Math.min(n, 50);
         return {
             max_degree: n,
             n_points: contourSettings.value.n_points,
-            levels: Array.from({ length: steps }, (_, i) => Math.max(1, Math.round((i + 1) * n / steps))),
+            levels: harmonicLevels(n),
             n_eval: contourSettings.value.n_points,
+            families: ["chebyshev"],
         };
     }
+
+    /** The levels the drawing steps through, 1 to its own N. */
+    const levels = computed(() =>
+        epicycleData.value ? harmonicLevels(Math.max(...epicycleData.value.components.map((c) => Math.abs(c.index)))) : [],
+    );
 
     /** A `sketch` partial's lines, each a flat `[x0, y0, x1, y1, ...]`, as typed arrays. */
     function sketchOf(d: api.JobPartial): Sketch {
@@ -406,16 +436,17 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     async function runJob(
         path: string,
         body: Record<string, unknown>,
-        apply: (res: { contour?: ContourAsset; epicycles: EpicycleData; bases: AnimationData }) => void,
+        apply: (res: SeriesResult) => void,
         fallback: string,
     ): Promise<boolean> {
         beginCompute();
+        jobsRunning++;
         computeError.value = null;
         const rev = ++jobRevision;
         job.value = null;
         sketch.value = null;
         try {
-            const res = await api.runJob<{ contour?: ContourAsset; epicycles: EpicycleData; bases: AnimationData }>(
+            const res = await api.runJob<SeriesResult>(
                 path,
                 body,
                 "computeJob",
@@ -431,39 +462,73 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         } finally {
             if (rev === jobRevision) job.value = null;
             endCompute();
+            jobsRunning--;
         }
     }
 
-    /** Extract the outline with the current settings and compute both series (one image job). */
+    /**
+     * The polynomial sums are a third of a million bytes that an epicycle
+     * drawing never reads, so they are asked for when a polynomial basis is on
+     * the stage: with the job, if it is on already; else on its own, over the
+     * drawing that stands (its measure is the top dock's rim, as a recompute's
+     * is). A job in flight is let finish, and asks again as it lands.
+     */
+    let polynomialsShown = false;
+    function showPolynomials(shown: boolean) {
+        polynomialsShown = shown;
+        ensurePolynomials();
+    }
+    function ensurePolynomials() {
+        if (!polynomialsShown || basesData.value || jobsRunning || !contour.value || !epicycleData.value) return;
+        void runJob(
+            `/api/contours/${contour.value.contour_hash}/jobs`,
+            { bases: basesParams() },
+            (res) => {
+                basesData.value = res.bases ? markRaw(res.bases) : null;
+            },
+            "Computation failed",
+        );
+    }
+
+    /** The series a drawing's job computes: the epicycles, and the polynomial sums when they are shown. */
+    function seriesParams() {
+        return { epicycles: epicycleParams(), ...(polynomialsShown ? { bases: basesParams() } : {}) };
+    }
+
+    /** A drawing's job landed: sums of an earlier contour or budget go with it. */
+    function applySeries(res: SeriesResult) {
+        if (res.contour) contour.value = markRaw(res.contour);
+        if (res.epicycles) epicycleData.value = markRaw(res.epicycles);
+        basesData.value = res.bases ? markRaw(res.bases) : null;
+    }
+
+    /** Extract the outline with the current settings and compute its series (one image job). */
     async function computeImage(): Promise<boolean> {
         if (!imageSlug.value) return false;
-        return runJob(
+        const done = await runJob(
             `/api/images/${imageSlug.value}/jobs`,
-            { contour_settings: { ...contourSettings.value }, epicycles: epicycleParams(), bases: basesParams() },
-            (res) => {
-                if (res.contour) contour.value = markRaw(res.contour);
-                epicycleData.value = markRaw(res.epicycles);
-                basesData.value = markRaw(res.bases);
-            },
+            { contour_settings: { ...contourSettings.value }, ...seriesParams() },
+            applySeries,
             "Computation failed",
         );
+        if (done) ensurePolynomials();
+        return done;
     }
 
-    /** Compute both series for the contour in hand (one contour job). */
+    /** Compute the series for the contour in hand (one contour job). */
     async function computeContour(): Promise<boolean> {
         if (!contour.value) return false;
-        return runJob(
+        const done = await runJob(
             `/api/contours/${contour.value.contour_hash}/jobs`,
-            { epicycles: epicycleParams(), bases: basesParams() },
-            (res) => {
-                epicycleData.value = markRaw(res.epicycles);
-                basesData.value = markRaw(res.bases);
-            },
+            seriesParams(),
+            applySeries,
             "Computation failed",
         );
+        if (done) ensurePolynomials();
+        return done;
     }
 
-    /** The status line's Retry: the contour if there is none yet, then both computes. */
+    /** The status line's Retry: the contour if there is none yet, then its series. */
     async function retryCompute() {
         // Each job records its own failure in `computeError`, which the status line shows.
         if (!contour.value) await computeImage();
@@ -679,6 +744,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         saveContourPoints,
         computeImage,
         computeContour,
+        showPolynomials,
+        levels,
         retryCompute,
         job,
         sketch,

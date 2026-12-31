@@ -154,97 +154,6 @@ html {
     line-height: 1.5rem;
 }
 
-/* KaTeX faces are self-hosted, same-origin, via the `katex/dist/katex.min.css`
-   import in `main.ts` (G.W5) — it declares the real url()-backed @font-face rules
-   over the bundled woff2/woff. The former `src: local(...)`-only overrides that
-   lived here were phantom: no url() fallback, default normal/400 descriptors, and
-   — declared AFTER katex.min.css (main.ts imports it first) — they WON the cascade
-   for the regular weight and, since `local("KaTeX_*")` resolves on ~no visitor's
-   OS, degraded those glyphs to the serif fallback. Removed (H.W0 / γ). */
-
-.katex {
-    font-size: 1.02em;
-}
-
-/* X.F.W4 / `PAW-55` — the declaration that computed to its own opposite.
-
-   `overflow-x: auto; overflow-y: visible` reads as "scroll wide math sideways,
-   never clip it vertically". CSS Overflow 3 §3 says otherwise: when one axis is
-   not `visible`, a `visible` on the other axis COMPUTES TO `auto`. So the
-   authored line was dead, every display-math box on the `/paper` route (~263 of
-   them, all entering through one `PaperSectionBlocks` call) became a
-   BLOCK-AXIS scroll container, and tall KaTeX ink — `\overbrace`, stacked
-   limits, tall delimiters — was clipped at the padding box with the 0.75rem
-   block padding as its only headroom.
-
-   `clip` is the value that does what `visible` was written to mean: it is
-   exempt from the computed-value rule, so it composes with `auto` on the inline
-   axis, and it makes the box a non-scroll container again.
-   `overflow-clip-margin` then hands the block axis real headroom instead of the
-   padding's incidental 0.75rem. ⊘ Whether any SPECIFIC equation was clipping
-   at the old line is the row's own SS-13 probe and is not claimed here — the
-   dead declaration is the defect, and it is cured.
-   X-DS DS-F13C-T1, measured: beside `overflow-x: auto` the `clip` COMPUTES TO
-   `hidden` (Overflow 3 §3 maps both `visible` and `clip`), so the clip margin
-   never applies and the 0.75rem block padding IS the tall-ink headroom. Inside a
-   `.math-block` the display keeps that padding and nothing else; the row's
-   spacing is the math-block's (bridge below). */
-.katex-display {
-    overflow-x: auto;
-    overflow-y: clip;
-    overflow-clip-margin: 0.75rem;
-    padding: 0.75rem 0;
-    margin: 1rem 0;
-}
-
-/* The 1.1em display scale is the desktop measure's. X-DS DS-F16C-T1: below the
-   narrow arm a display takes the text size, so a display a few percent over a
-   ~324px measure fits whole instead of losing its last ink to the edge cue. */
-.katex-display > .katex {
-    font-size: 1.1em;
-}
-@media (max-width: 40rem) {
-    .katex-display > .katex {
-        font-size: 1em;
-    }
-}
-
-/* X-DS DS-F3-C2 — wide display math says that it scrolls. A display that
-   overflows its measure fades at the edge that still has ink beyond it: the
-   trailing edge at rest, both edges mid-scroll, the leading edge at the end.
-   The fade rides the box's own inline scroll timeline, so a display that fits
-   has no timeline, runs no animation and keeps no mask. The equation number
-   already sits outside this box (latex-paper's `.math-block__number` column). */
-@property --math-edge-start {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-}
-@property --math-edge-end {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-}
-@supports (animation-timeline: scroll()) {
-    .katex-display {
-        mask-image: linear-gradient(
-            to right,
-            transparent,
-            #000 var(--math-edge-start),
-            #000 calc(100% - var(--math-edge-end)),
-            transparent
-        );
-        animation: math-edge-cue linear both;
-        animation-timeline: scroll(self inline);
-    }
-}
-@keyframes math-edge-cue {
-    from { --math-edge-start: 0px; --math-edge-end: 2.5rem; }
-    10% { --math-edge-start: 2.5rem; }
-    90% { --math-edge-end: 2.5rem; }
-    to { --math-edge-start: 2.5rem; --math-edge-end: 0px; }
-}
-
 /* X-DS pass 5 · DS-F7-C1..C5 — THE latex-paper 0.2.1 BRIDGE. The served theme
    writes `hsl(var(--token))` over bare `H S% L%` triples; glass ships full
    colours, so every such value is invalid here (rules fall back to ink, the
@@ -535,6 +444,19 @@ article.paper-article {
     --ui-coarse-scale: 1.25;
 }
 
+/* A control on one of the site's solid plates has nothing behind it to blur, and
+   its blur is worked out again on every frame the plate's canvas or slider
+   moves. Glass clears its own blur tokens there but not this one, which `:root`
+   has already composed from them. */
+[data-surface="opaque"],
+:is(.viz-configurator, .eq-configurator) .configurator-aside {
+    --control-surface-blur: none;
+}
+/* A field under the pointer takes its blur from the card's rung instead. */
+:is([data-surface="opaque"], :is(.viz-configurator, .eq-configurator) .configurator-aside) .field-control {
+    --glass-blur-floating: none;
+}
+
 /* X-DS pass 15 · DS-F17-C1 — the Configurator aside's section label on the
    app's card-title rung (subheading at 500, the /morph card titles' since
    DS-F16-C1). glass's default (`--type-heading` at 600) renders Computer
@@ -819,4 +741,15 @@ canvas,
    both. A destructive text button keeps its own accent. */
 .button[data-emphasis="text"][data-tone="neutral"] {
     --button-accent: var(--section-color-7);
+}
+
+/* The masthead's ℱ is the system's math glyph: neither Fraunces nor Computer
+   Modern draws it. A web face named first in its stack is still fetched, for the
+   line's metrics alone, and moves the title as it lands (82 kB of Fraunces, 33 kB
+   of Computer Modern on the home page). Georgia's baseline is Fraunces's within
+   0.013em, so the title's lines stay where they were. */
+@layer glass-overrides {
+    .fourier-f {
+        --font-display: Georgia, serif;
+    }
 }

@@ -29,12 +29,24 @@ export function usePaperSearch(options: {
      * `PSM-31`: the index was built eagerly in the setup body on EVERY
      * `PaperView` mount — five `toLowerCase()` per entry over ≤500-char slices,
      * search opened or not, on a route that carries its own performance spec.
-     * It is built on first use and then kept.
+     * It is built on first use and then kept: when the field is opened, in the
+     * page's idle time, so the first letters typed do not wait on it.
      */
     let _index: SearchEntry[] | null = null;
     function index(): SearchEntry[] {
         _index ??= buildSearchIndex(options.sections, options.labelMap);
         return _index;
+    }
+
+    let warming = false;
+    function warmIndex() {
+        if (_index || warming) return;
+        warming = true;
+        const build = () => {
+            if (!disposed) index();
+        };
+        if (typeof requestIdleCallback === "function") requestIdleCallback(build, { timeout: 1000 });
+        else setTimeout(build, 200);
     }
 
     // ── `PV ★MF-2` — the ARIA wiring for a combobox that had none ──────────
@@ -145,6 +157,7 @@ export function usePaperSearch(options: {
     watch(
         isOpen,
         (open) => {
+            if (open) warmIndex();
             if (!open || !leaving.value) return;
             leaving.value = false;
             const target = pendingTarget;
