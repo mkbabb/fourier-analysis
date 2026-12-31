@@ -14,7 +14,6 @@ import { hitTestCurves, type CurveHitRegion } from "@/lib/equation/hit-test";
 import { groupTrigHarmonics, harmonicProgress, revealWeight, spectrumColor, type TrigHarmonic } from "@/lib/equation/harmonics";
 import { createTransitionState, startTransition, snapshotForTransition } from "./composables/useCurveTransition";
 import { useAmbientHold } from "./composables/useAmbientHold";
-import { createShownSweep } from "./composables/useShownSweep";
 
 import ConvergenceLegend from "./convergence/ConvergenceLegend.vue";
 import ConvergenceTimeline from "./convergence/ConvergenceTimeline.vue";
@@ -74,12 +73,11 @@ const mousePos = ref<{ x: number; y: number } | null>(null);
 // ── Derived data ──
 const easedT = computed(() => easeInOutSine(t.value));
 /**
- * The sweep's position for the timeline, read inside the timeline's own
- * render: the plot's template never reads it, so the sweep re-renders the
- * timeline alone, not the plot, its legend and its tooltip.
+ * The sweep's clock for the timeline, read inside the timeline's own render:
+ * the plot's template never reads `t`, so the sweep re-renders the timeline
+ * alone each frame, not the plot, its legend and its tooltip.
  */
-const shown = createShownSweep();
-const readShown = () => shown.at.value;
+const readT = () => t.value;
 const trigHarmonics = computed(() => groupTrigHarmonics(props.coefficients, props.nHarmonics));
 const dcTerm = computed(() => props.coefficients.find((c) => c.n === 0));
 const animDuration = computed(() => {
@@ -132,13 +130,12 @@ function startLoop() {
     if (rafId !== null || !isVisible.value || holding.value) return;
     loopStartTime = null;
     function tick(now: number) {
-        if (!playing.value || !isVisible.value || holding.value) { rafId = null; shown.rest(t.value); return; }
+        if (!playing.value || !isVisible.value || holding.value) { rafId = null; return; }
         if (loopStartTime === null) loopStartTime = now - t.value * animDuration.value;
         const elapsed = now - loopStartTime;
         const cycle = Math.floor(elapsed / animDuration.value);
         const frac = (elapsed % animDuration.value) / animDuration.value;
         t.value = cycle % 2 === 0 ? frac : 1 - frac;
-        shown.frame(now, t.value, cycle);
         draw();
         rafId = requestAnimationFrame(tick);
     }
@@ -148,7 +145,6 @@ function startLoop() {
 function stopLoop() {
     if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
     loopStartTime = null;
-    shown.rest(t.value);
 }
 
 // ── Frame geometry (memoised) ──
@@ -571,7 +567,6 @@ function holdAt(at: number) {
     playing.value = false;
     stopLoop();
     t.value = at;
-    shown.rest(at);
     draw();
 }
 
@@ -652,7 +647,6 @@ function onScrubStart() {
 }
 function onScrubMove(newT: number) {
     t.value = newT;
-    shown.rest(newT);
     draw();
 }
 function onScrubEnd() {
@@ -742,7 +736,6 @@ onMounted(() => {
         } else if (prefersReducedMotion.value) {
             // The TERMINAL frame, per `M-D1`: converged, complete, and static.
             t.value = 1;
-            shown.rest(1);
             playing.value = false;
             draw();
         } else {
@@ -834,7 +827,7 @@ onUnmounted(() => {
 
     <!-- Timeline -->
     <ConvergenceTimeline
-        :at="readShown"
+        :at="readT"
         :playing="playing"
         :active-count="activeCount"
         :total-harmonics="trigHarmonics.length"

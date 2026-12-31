@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { EQUATION_JOB, stubJob } from "./fixtures/jobs";
 
 /**
- * What a scroll, a sweep and a page change cost, held by count (renders,
+ * What a scroll and a page change cost, held by count (renders,
  * elements) and not by milliseconds, so a busy machine cannot turn them.
  */
 
@@ -143,40 +142,5 @@ test.describe("the phone's grounds", () => {
         // Its largest single block, one theorem, is about 3,250 elements.
         expect(Math.max(...parts)).toBeLessThan(3_600);
         expect(await page.locator(`[data-paper-window-id="${LONG}"]`).evaluate((el) => (el as HTMLElement).style.minBlockSize)).toBe("");
-    });
-});
-
-test.describe("the convergence sweep", () => {
-    test("renders its timeline about ten times a second, and the thumb still travels", async ({ page }) => {
-        const N = 12;
-        const x = Array.from({ length: 200 }, (_, i) => (i / 200) * 2 * Math.PI);
-        const y = x.map((v) => (v < Math.PI ? 1 : -1));
-        await stubJob(page, EQUATION_JOB, {
-            status: "ok", tier: "symbolic", latex: "f", latex_sigma: "f",
-            coefficients: Array.from({ length: N + 1 }, (_, n) => ({ n, coefficient_re: 0, coefficient_im: n % 2 ? -2 / (Math.PI * n) : 0, amplitude: n % 2 ? 4 / (Math.PI * n) : 0, phase: 0 })),
-            original_points: { x, y }, reconstructed_points: { x, y }, energy_captured: 0.97, effective_n: N,
-        });
-        await page.route("**/api/equations/simplify", (route) => route.fulfill({ json: { latex: "f", energy_captured: 0.97, term_count: N } }));
-        await page.goto("/equation");
-        const thumb = page.getByRole("slider", { name: "Convergence sweep position" });
-        await expect(thumb).toBeVisible({ timeout: 60_000 });
-        await page.waitForTimeout(500);
-        const renders = await countRenders(page, "FourierTimeline");
-        const { ms, places } = await page.evaluate(async () => {
-            const el = document.querySelector('[role="slider"][aria-label="Convergence sweep position"]')!;
-            const places = new Set<number>();
-            const t0 = performance.now();
-            while (performance.now() - t0 < 2000) {
-                places.add(Math.round(el.getBoundingClientRect().x * 10));
-                await new Promise((r) => requestAnimationFrame(r));
-            }
-            return { ms: performance.now() - t0, places: places.size };
-        });
-        const n = await renders();
-        expect(n).toBeGreaterThan(5);
-        // One an interval, one at each turn, one for the interval under way.
-        expect(n).toBeLessThanOrEqual(ms / 100 + 3);
-        // Between two values the thumb glides: it stands in more places than it was given.
-        expect(places).toBeGreaterThan(n * 1.5);
     });
 });

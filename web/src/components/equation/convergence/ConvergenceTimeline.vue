@@ -25,7 +25,7 @@ import { Pause, Play } from "@lucide/vue";
 import FourierTimeline from "@/components/shared/FourierTimeline.vue";
 
 const props = defineProps<{
-    /** The sweep's position as it is shown, read here so it re-renders this row and not the plot above it. */
+    /** The sweep's position, read here so the clock re-renders this row and not the plot above it. */
     at: () => number;
     playing: boolean;
     activeCount: number;
