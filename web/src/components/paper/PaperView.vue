@@ -275,6 +275,8 @@ watch(
 // transition is the producer's, and its PRM arm zeroes it) — `G-F4-PRM-CLOCK`
 // holds: under reduced motion the rim still reads the true position.
 const readingProgress = ref(0);
+/** Off the top. The template reads this, not the progress, so a scroll never renders the view. */
+const scrolled = computed(() => readingProgress.value > 0);
 // X-DS DS-F4R-C6: the rim is in the ONE hue of the chapter being read (the
 // ToC's `--toc-accent` for that chapter, through the rim's own `stops`), so it
 // ties to the rail and the readout, not glass's default rainbow, whose red
@@ -448,7 +450,7 @@ onUnmounted(() => {
 
 <template>
     <div class="paper-root" :style="paperRootStyle">
-        <div ref="scrollContainer" class="paper-scroll" :data-scrolled="readingProgress > 0 || undefined">
+        <div ref="scrollContainer" class="paper-scroll" :data-scrolled="scrolled || undefined">
             <!-- Mobile floating TOC bar -->
             <!-- UIA-F-162: content first. The floating bar is the phone's one
                  ToC from the top of the paper (the inline chapter list it used
