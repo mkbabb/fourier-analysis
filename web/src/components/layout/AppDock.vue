@@ -51,7 +51,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@mkbabb/gla
 import { Popover, PopoverContent } from "@mkbabb/glass-ui/popover";
 import { Separator } from "@mkbabb/glass-ui/separator";
 import { Button } from "@mkbabb/glass-ui/button";
-import { ScrollProgressRim } from "@mkbabb/glass-ui/scroll-progress-rim";
+import DockProgressRim from "./DockProgressRim.vue";
 import { Tooltip } from "@/components/ui/tooltip";
 import { usePageScroll } from "@/composables/usePageScroll";
 import { safeGetItem, safeSetItem, safeStorage } from "@/composables/useSafeStorage";
@@ -596,9 +596,9 @@ function onAboutFocus(e: Event) {
 function onAboutFocusOutside(e: Event) {
     if (signInPending.value) e.preventDefault();
 }
-/** The rim: a page's own measure (a job on the stage), else its reading progress. */
+/** Whether the page has a measure for the rim. The value itself is `DockProgressRim`'s to read. */
 const dockProgress = useDockProgress();
-const rimValue = computed(() => dockProgress.value ?? pageScroll.progress.value);
+const hasRim = computed(() => (dockProgress.value ?? pageScroll.progress.value) !== null);
 // The page's seats change the run's width, so the label's fit is read again.
 watch(pageSeats, () => {
     rememberedFit();
@@ -781,8 +781,8 @@ const dockEl = computed<HTMLElement | null>(() => (dockRef.value?.$el as HTMLEle
                 <FourierMark />
             </template>
         </GlassDock>
-        <Teleport v-if="dockEl && rimValue !== null" :to="dockEl">
-            <ScrollProgressRim edge="border" :value="rimValue" :stops="pageScroll.progressStops.value" class="dock-progress" />
+        <Teleport v-if="dockEl && hasRim" :to="dockEl">
+            <DockProgressRim class="dock-progress" />
         </Teleport>
     </header>
 </template>
