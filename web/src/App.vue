@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { nextTick, onScopeDispose, ref, useTemplateRef, watch } from "vue";
-import { useMediaQuery } from "@vueuse/core";
 import { RouterView, useRouter } from "vue-router";
 import { TooltipProvider } from "@mkbabb/glass-ui/tooltip";
 import { Toaster } from "@mkbabb/glass-ui/toast";
@@ -106,7 +105,6 @@ const mainEl = useTemplateRef<HTMLElement>("main");
 const { shellScroller } = usePageScroll();
 watch(mainEl, (el) => { shellScroller.value = el ?? null; }, { immediate: true });
 const router = useRouter();
-const phone = useMediaQuery("(width < 640px)");
 const offsets = new Map<string, number>();
 
 function historyKey(): string {
@@ -130,12 +128,16 @@ function historyKey(): string {
  * settled, so the first entry's key is read at setup.
  */
 let currentKey = historyKey();
+/*
+ * Where `<main>` stands, kept by its own scroll event. Read here instead
+ * (`scrollTop` in `beforeEach`), every write of a page's state into its URL
+ * made the browser style and lay out the page mid-task.
+ */
+let mainTop = 0;
 let currentOwnsScroll = router.currentRoute.value.meta.ownsScroll === true;
 
 const stopBefore = router.beforeEach(() => {
-    if (mainEl.value && !currentOwnsScroll) {
-        offsets.set(currentKey, mainEl.value.scrollTop);
-    }
+    if (!currentOwnsScroll) offsets.set(currentKey, mainTop);
 });
 
 const stopAfter = router.afterEach(async (to, from) => {
@@ -171,7 +173,8 @@ const stopAfter = router.afterEach(async (to, from) => {
  */
 const mainScrolled = ref(false);
 function onMainScroll() {
-    mainScrolled.value = (mainEl.value?.scrollTop ?? 0) > 0;
+    mainTop = mainEl.value?.scrollTop ?? 0;
+    mainScrolled.value = mainTop > 0;
 }
 
 onScopeDispose(() => {
@@ -231,7 +234,8 @@ onScopeDispose(() => {
          at the edge opposite the controls. The Configurator's aside is the
          right-hand column at every ≥ lg width and runs to the shell's foot (to
          y 756 of 768 at 1024, 732 of 800 at 1280), so glass's default
-         bottom-right corner lands the toast on the controls pane. On a phone the
-         foot is the stage dock's, so there it seats at the top. -->
-    <Toaster :position="phone ? 'top-left' : 'bottom-left'" />
+         bottom-right corner lands the toast on the controls pane. It is at the
+         foot on a phone too: at the top it covered the dock, and an error, which
+         stays until dismissed, left no way to another page. -->
+    <Toaster position="bottom-left" />
 </template>

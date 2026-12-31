@@ -101,6 +101,7 @@ import MorphPhaseConfig from "@/components/morph/MorphPhaseConfig.vue";
 import HarmonicLevelGrid from "@/components/morph/HarmonicLevelGrid.vue";
 import { useFourierMorph, DEFAULT_MORPH_CONFIG } from "@/composables/useFourierMorph";
 import { useMorphConfig } from "@/composables/useMorphConfig";
+import { useAtRest } from "@/composables/useAtRest";
 import { nearestLevel } from "@/lib/svg-fourier";
 // ── Shapes ───────────────────────────────────────────────────────
 // X·OD19 ALL — the header toggle's own two shapes, from their one home.
@@ -159,11 +160,10 @@ function showStill(n: number | null) {
 // ── URL ──────────────────────────────────────────────────────────
 const writeView = (push: boolean) =>
     writeParams(router, formatMorphView(isMoon.value ? "moon" : "sun", previewLevel.value), push, ownPage);
-// The tunings move continuously (sliders): a replace.
-watch(
-    () => ({ ...morphConfig.config }),
-    (c) => writeParams(router, formatMorphConfig(c), false, ownPage),
-);
+// The tunings move continuously (sliders): a replace, once the hand lets go. Each
+// write is a navigation (the guards, the title, the meta tags), too much per move.
+const tuned = useAtRest(() => writeParams(router, formatMorphConfig({ ...morphConfig.config }), false, ownPage));
+watch(() => ({ ...morphConfig.config }), tuned.changed);
 
 /*
  * Back and Forward apply the URL they reach: the tunings at once, and the

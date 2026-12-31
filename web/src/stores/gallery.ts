@@ -158,10 +158,11 @@ export const useGalleryStore = defineStore("gallery", () => {
             entries.value = result.items.filter((v) => v.deleted_at == null);
             nextCursor.value = result.next_cursor;
             hasMore.value = result.has_more;
-        } catch (e: any) {
+        } catch (e: unknown) {
             if (api.isAbortError(e)) return;
+            // The page itself says so and offers Retry (`loadError`): a toast would
+            // repeat it, over the controls.
             if (run === listRun) loadError.value = true;
-            errorToast({ title: "The gallery could not be loaded — try again.", description: problemDetail(e) });
         } finally {
             if (run === listRun) loading.value = false;
         }
