@@ -99,7 +99,8 @@ export function createStagedMounts(layout: MountView, slice: Slice = browserSlic
             // Above the reader: its height is held while it fills, so it is
             // staged only when that height is a measured one. Growing past an
             // estimate there would push the text under the reader's eye.
-            return height === item.estimatedHeight || partRead.has(item.id) ? groups : 1;
+            // Mounted whole, it is read again, so a part's height is forgotten.
+            return height === item.estimatedHeight || partRead.delete(item.id) ? groups : 1;
         }
         // The part down to the foot of the view is on screen as it mounts.
         return Math.min(groups, Math.max(1, Math.ceil((groups * (viewBottom - top)) / height)));
