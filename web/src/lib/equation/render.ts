@@ -36,6 +36,7 @@
  */
 
 import katex from "katex";
+import "@/styles/katex.css";
 
 /** The class set the backend emits — anything else is refused by the handler. */
 const TRUSTED_COEFF_CLASSES: ReadonlySet<string> = new Set([

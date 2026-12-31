@@ -32,7 +32,7 @@ summary "### Post-deploy smoke (X §0eh)"
 bundle_has_base() {
     local html src body
     html="$("${CURL[@]}" -H 'Cache-Control: no-cache' "$SITE/?smoke=$(date +%s)")" || return 1
-    for src in $(printf '%s' "$html" | grep -oE '/assets/[A-Za-z0-9._-]+\.js' | sort -u); do
+    for src in $(printf '%s' "$html" | grep -oE '/app/[A-Za-z0-9._-]+\.js' | sort -u); do
         # Read the whole body first: `curl | grep -q` closes the pipe on the first
         # match, curl exits 23, and under pipefail a found base reads as missing.
         body="$("${CURL[@]}" "$SITE$src")" || continue
@@ -56,14 +56,14 @@ fi
 summary "- bundle at $SITE carries \`$API_BASE\`: PASS"
 
 # A path the build does not hold is a 404 nobody keeps (web/dist/404.html), never
-# the shell as 200: under /assets/* that answer would be cached as the asset.
+# the shell as 200: under /app/* that answer would be cached as the asset.
 # Every route web/public/_redirects names still answers the shell as 200.
 status_of() { curl --silent --proto '=https' --tlsv1.2 --max-time 30 -o /dev/null -D - "$1" \
     | tr -d '\r' | awk 'toupper($1) ~ /^HTTP/ {c=$2} tolower($1)=="cache-control:" {sub(/^[^:]*: /,""); cc=$0} END {print c "|" cc}'; }
 # The entry bundle can be unchanged by a deploy, so the bundle check above may
 # pass before the edge serves the new deployment: retry like it does.
 absent_ok() {
-    absent="$SITE/assets/absent-$(date +%s).js"
+    absent="$SITE/app/absent-$(date +%s).js"
     got="$(status_of "$absent")"
     [ "${got%%|*}" = "404" ] && ! printf '%s' "${got#*|}" | grep -qE 'immutable|max-age=[1-9]'
 }

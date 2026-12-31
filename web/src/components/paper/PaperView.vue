@@ -8,6 +8,7 @@ import {
     useSidebarFollow,
     useVirtualSectionWindow,
 } from "@mkbabb/latex-paper/vue";
+import "@/styles/katex.css";
 import "@mkbabb/latex-paper/theme";
 import { useSidebarState } from "@mkbabb/glass-ui/sidebar";
 import { useDebounceFn, useMediaQuery } from "@vueuse/core";

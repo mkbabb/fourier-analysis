@@ -122,7 +122,8 @@ export const useGalleryStore = defineStore("gallery", () => {
     // Actions
 
     async function fetchNextPage() {
-        if (!hasMore.value || loadingMore.value) return;
+        // A new first page is on its way: the next one is its to name.
+        if (!hasMore.value || loading.value || loadingMore.value) return;
         loadingMore.value = true;
         try {
             const run = listRun;
@@ -145,10 +146,8 @@ export const useGalleryStore = defineStore("gallery", () => {
         }
     }
 
+    /** A new first page. The entries on screen stay until it answers. */
     async function resetAndFetch() {
-        entries.value = [];
-        nextCursor.value = null;
-        hasMore.value = true;
         loading.value = true;
         loadError.value = false;
         const run = ++listRun;
@@ -160,7 +159,12 @@ export const useGalleryStore = defineStore("gallery", () => {
             hasMore.value = result.has_more;
         } catch (e: any) {
             if (api.isAbortError(e)) return;
-            if (run === listRun) loadError.value = true;
+            if (run === listRun) {
+                loadError.value = true;
+                entries.value = [];
+                nextCursor.value = null;
+                hasMore.value = true;
+            }
             errorToast({ title: "The gallery could not be loaded — try again.", description: problemDetail(e) });
         } finally {
             if (run === listRun) loading.value = false;

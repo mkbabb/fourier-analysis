@@ -196,16 +196,8 @@ const isEpicycleOnly = computed(() =>
 );
 
 const currentLevel = computed(() => {
-    const basesData = store.basesData;
-    const epicycleData = store.epicycleData;
-    if (basesData && basesData.levels.length > 0) {
-        const levels = basesData.levels;
-        const pos = anim.easedT * (levels.length - 1);
-        return levels[Math.round(pos)];
-    } else if (epicycleData) {
-        return Math.max(1, Math.ceil(anim.easedT * epicycleData.components.length));
-    }
-    return 1;
+    const { levels } = store;
+    return levels[Math.round(anim.easedT * (levels.length - 1))] ?? 1;
 });
 
 const caretLabel = computed(() =>

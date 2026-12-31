@@ -17,6 +17,7 @@ import { SegmentedTabs, type SegmentedTabOption } from "@mkbabb/glass-ui/tabs";
 import { Button } from "@mkbabb/glass-ui/button";
 import GallerySearchBar from "./GallerySearchBar.vue";
 import GalleryFeaturedCarousel from "./GalleryFeaturedCarousel.vue";
+import GalleryPlaceholders from "./GalleryPlaceholders.vue";
 import GalleryInfiniteGrid from "./GalleryInfiniteGrid.vue";
 import GalleryCardModal from "./GalleryCardModal.vue";
 import GalleryAdminBanner from "./GalleryAdminBanner.vue";
@@ -513,67 +514,89 @@ async function handlePublishDraft(draft: WorkspaceDraft) {
                 :error="gallery.adminStatsError"
                 @logout="gallery.deactivateAdmin()"
             />
-            <GalleryFeaturedCarousel
-                v-if="featuredEntries.length"
-                :entries="featuredEntries"
-                :admin-mode="gallery.adminMode"
-                :liked-hashes="gallery.likedSlugs"
-                :selected-hashes="selectedHashes"
-                @card-click="openModal"
-                @like="gallery.toggleLike"
-                @set-tier="handleSetTier"
-                @delete="handleDelete"
-                @toggle-select="toggleEntrySelected"
-            />
-            <!-- Empty state. X·F F.W4 §3 D1 — RULED DELETE: the D.W4.c
-                 "living preview band" never shipped. The band was mounted on
-                 `featuredEntries.length >= 4` INSIDE a block guarded by
-                 `!gallery.entries.length`, and `featuredEntries` is a filter OF
-                 `gallery.entries` — |filter(S)| ≤ |S|, so the predicate read
-                 `0 >= 4` for every input. The CTA is what the empty gallery
-                 always rendered, and it is what it renders now. -->
-            <div
-                v-if="!gallery.entries.length && !gallery.loading"
-                class="flex flex-col items-center justify-center flex-1 gap-4 text-muted-foreground py-6"
-            >
-                <!-- X-DS pass 2 · P2-18: a failed load is not an empty gallery. -->
-                <div v-if="gallery.loadError" class="flex flex-col items-center gap-3" role="alert">
-                    <p class="text-base font-medium text-foreground">The gallery could not be loaded.</p>
-                    <Button emphasis="secondary" @click="gallery.resetAndFetch()">Retry</Button>
-                </div>
-                <div v-else-if="isFiltered" class="flex flex-col items-center gap-3" role="status">
-                    <Layers class="h-12 w-12 opacity-30" aria-hidden="true" />
-                    <p class="text-base font-medium">
-                        <template v-if="gallery.searchQuery.trim()">No visualizations match “{{ gallery.searchQuery.trim() }}”.</template>
-                        <template v-else>No visualizations match these filters.</template>
-                    </p>
-                    <Button emphasis="secondary" @click="clearFilters">Clear search and filters</Button>
-                </div>
-                <div v-else class="flex flex-col items-center gap-3">
-                    <Layers class="h-12 w-12 opacity-30" aria-hidden="true" />
-                    <p class="text-base font-medium">No visualizations yet.</p>
-                    <Button emphasis="secondary" @click="router.push('/visualize')">
-                        Open the Visualizer →
-                    </Button>
-                </div>
+            <!-- The first page fades in over its placeholders, in place. A new
+                 listing (a search, a filter, a sort) keeps the cards on screen,
+                 dimmed if it is slow, until its answer replaces them: emptying
+                 the grid first dropped the page to nothing and built it up
+                 again under the reader on every pause in typing. -->
+            <div class="relative flex flex-col" :class="{ 'flex-1': !gallery.entries.length }">
+                <!-- Empty state. X·F F.W4 §3 D1 — RULED DELETE: the D.W4.c
+                     "living preview band" never shipped. The band was mounted on
+                     `featuredEntries.length >= 4` INSIDE a block guarded by
+                     `!gallery.entries.length`, and `featuredEntries` is a filter OF
+                     `gallery.entries` — |filter(S)| ≤ |S|, so the predicate read
+                     `0 >= 4` for every input. The CTA is what the empty gallery
+                     always rendered, and it is what it renders now. -->
+                <Transition name="gallery-page">
+                    <div
+                        v-if="!gallery.entries.length && !gallery.loading"
+                        class="flex flex-col items-center justify-center flex-1 gap-4 text-muted-foreground py-6"
+                    >
+                        <!-- X-DS pass 2 · P2-18: a failed load is not an empty gallery. -->
+                        <div v-if="gallery.loadError" class="flex flex-col items-center gap-3" role="alert">
+                            <p class="text-base font-medium text-foreground">The gallery could not be loaded.</p>
+                            <Button emphasis="secondary" @click="gallery.resetAndFetch()">Retry</Button>
+                        </div>
+                        <div v-else-if="isFiltered" class="flex flex-col items-center gap-3" role="status">
+                            <Layers class="h-12 w-12 opacity-30" aria-hidden="true" />
+                            <p class="text-base font-medium">
+                                <template v-if="gallery.searchQuery.trim()">No visualizations match “{{ gallery.searchQuery.trim() }}”.</template>
+                                <template v-else>No visualizations match these filters.</template>
+                            </p>
+                            <Button emphasis="secondary" @click="clearFilters">Clear search and filters</Button>
+                        </div>
+                        <div v-else class="flex flex-col items-center gap-3">
+                            <Layers class="h-12 w-12 opacity-30" aria-hidden="true" />
+                            <p class="text-base font-medium">No visualizations yet.</p>
+                            <Button emphasis="secondary" @click="router.push('/visualize')">
+                                Open the Visualizer →
+                            </Button>
+                        </div>
+                    </div>
+                </Transition>
+                <Transition name="gallery-page">
+                    <GalleryPlaceholders v-if="gallery.loading && !gallery.entries.length" />
+                </Transition>
+                <Transition name="gallery-page">
+                    <div
+                        v-if="gallery.entries.length"
+                        class="gallery-results"
+                        :aria-busy="gallery.loading || undefined"
+                    >
+                        <Transition name="gallery-strip">
+                            <div v-if="featuredEntries.length" class="gallery-strip">
+                                <GalleryFeaturedCarousel
+                                    class="min-h-0"
+                                    :entries="featuredEntries"
+                                    :admin-mode="gallery.adminMode"
+                                    :liked-hashes="gallery.likedSlugs"
+                                    :selected-hashes="selectedHashes"
+                                    @card-click="openModal"
+                                    @like="gallery.toggleLike"
+                                    @set-tier="handleSetTier"
+                                    @delete="handleDelete"
+                                    @toggle-select="toggleEntrySelected"
+                                />
+                            </div>
+                        </Transition>
+                        <GalleryInfiniteGrid
+                            :entries="nonFeaturedEntries"
+                            :loading="gallery.loading || gallery.loadingMore"
+                            :loading-more="gallery.loadingMore"
+                            :has-more="gallery.hasMore"
+                            :admin-mode="gallery.adminMode"
+                            :liked-hashes="gallery.likedSlugs"
+                            :selected-hashes="selectedHashes"
+                            @load-more="gallery.fetchNextPage()"
+                            @card-click="openModal"
+                            @like="gallery.toggleLike"
+                            @set-tier="handleSetTier"
+                            @delete="handleDelete"
+                            @toggle-select="toggleEntrySelected"
+                        />
+                    </div>
+                </Transition>
             </div>
-
-            <!-- Infinite scroll grid -->
-            <GalleryInfiniteGrid
-                v-if="gallery.entries.length || gallery.loading"
-                :entries="nonFeaturedEntries"
-                :loading="gallery.loading || gallery.loadingMore"
-                :has-more="gallery.hasMore"
-                :admin-mode="gallery.adminMode"
-                :liked-hashes="gallery.likedSlugs"
-                :selected-hashes="selectedHashes"
-                @load-more="gallery.fetchNextPage()"
-                @card-click="openModal"
-                @like="gallery.toggleLike"
-                @set-tier="handleSetTier"
-                @delete="handleDelete"
-                @toggle-select="toggleEntrySelected"
-            />
 
             <!-- X.F.W3 `.d` — `FR-AUL-51`/`FR-AUL-52`: the gallery's half of the
                  toolbar authored twice. The chrome — role, sticky edge, z-tier,
@@ -743,5 +766,57 @@ async function handlePublishDraft(draft: WorkspaceDraft) {
 .gallery-body-enter-from,
 .gallery-body-leave-to {
     opacity: 0;
+}
+
+/* The first page over its placeholders: the two cross in place. */
+.gallery-page-enter-active,
+.gallery-page-leave-active {
+    transition: opacity var(--duration-control) var(--ease-standard);
+}
+.gallery-page-leave-active {
+    position: absolute;
+    inset: 0 0 auto;
+    pointer-events: none;
+}
+.gallery-page-enter-from,
+.gallery-page-leave-to {
+    opacity: 0;
+}
+/* A listing that takes a moment says so: the cards it will replace dim. */
+.gallery-results {
+    transition: opacity var(--duration-control) var(--ease-standard);
+}
+.gallery-results[aria-busy="true"] {
+    opacity: 0.6;
+    transition-delay: 200ms;
+}
+/* The featured strip opens and closes its own room (a search may leave none
+   of it), so the grid under it glides to its place. Its gap is inside the box,
+   so it closes with it. Reduced motion fades it and moves nothing. */
+.gallery-strip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
+    padding-block-end: 1rem;
+}
+.gallery-strip-enter-active,
+.gallery-strip-leave-active {
+    overflow: clip;
+    transition:
+        grid-template-rows var(--duration-slow) var(--ease-standard),
+        padding-block-end var(--duration-slow) var(--ease-standard),
+        opacity var(--duration-control) var(--ease-standard);
+}
+.gallery-strip-enter-from,
+.gallery-strip-leave-to {
+    grid-template-rows: 0fr;
+    padding-block-end: 0;
+    opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .gallery-strip-enter-active,
+    .gallery-strip-leave-active {
+        transition: opacity var(--duration-control) var(--ease-standard);
+    }
 }
 </style>

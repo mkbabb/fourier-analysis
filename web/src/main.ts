@@ -3,7 +3,7 @@ import { createPinia } from "pinia";
 import App from "./App.vue";
 import { router } from "./router";
 import { installVizColors } from "./lib/colors";
-import "katex/dist/katex.min.css";
+import "./styles/fonts.css";
 import "./style.css";
 
 const app = createApp(App);

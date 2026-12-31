@@ -64,6 +64,18 @@
 #   frame-ancestors 'none'
 #       The SPA is never framed — defeats clickjacking (modern X-Frame-Options).
 #
+# CACHING
+# -------
+#   /app/*  The build's own files (vite.config.ts `assetsDir`): scripts, styles
+#           and fonts, each named by its content's hash, so a name never changes
+#           meaning and a browser may keep it for good. Without the rule Pages
+#           answers `max-age=14400, must-revalidate`, and a reader back after four
+#           hours waited for every file to be checked before the page drew. The
+#           document itself is always revalidated (Pages' own rule), so a deploy
+#           is seen at once; a name the build no longer holds is a 404, which
+#           Pages sends `no-store`.
+#   /assets/* is NOT given it: those pictures keep their names when redrawn.
+#
 # If a future resource needs a new origin, ADD it here with a one-line note —
 # do NOT loosen an existing directive to a wildcard.
 
@@ -72,3 +84,6 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
+
+/app/*
+  Cache-Control: public, max-age=31536000, immutable
