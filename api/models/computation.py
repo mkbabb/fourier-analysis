@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, field_validator
 
-from fourier_analysis.bases import FAMILIES
 
 BasisFamily = Literal["fourier", "chebyshev", "legendre"]
+FAMILIES: tuple[BasisFamily, ...] = get_args(BasisFamily)
 
 
 class ComputeContourRequest(BaseModel):
@@ -59,7 +59,7 @@ class ComputeBasesRequest(BaseModel):
     # The partial sums the answer carries. A client that holds the spectrum sums
     # the Fourier levels itself, and the Legendre least-squares sum at a level is
     # the Chebyshev one, so the page asks for ``chebyshev`` alone.
-    families: list[BasisFamily] = Field(default_factory=lambda: list(FAMILIES), min_length=1)
+    families: list[BasisFamily] = Field(default=list(FAMILIES), min_length=1)
 
     @field_validator("families")
     @classmethod

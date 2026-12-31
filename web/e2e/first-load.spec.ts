@@ -14,10 +14,10 @@ const PROD = process.env.OD19_LOAD_PROD ?? "http://localhost:4190";
 const ENTRY_SCRIPT = /\/app\/index-[^/]*\.js$/;
 
 const PAGES = [
-    { path: "/paper", chunk: /\/PaperView-[^/]*\.js$/, math: true },
-    { path: "/gallery", chunk: /\/GalleryView-[^/]*\.js$/, math: false },
-    { path: "/morph", chunk: /\/FourierMorphDemo-[^/]*\.js$/, math: false },
-    { path: "/visualize", chunk: /\/VisualizationView-[^/]*\.js$/, math: true },
+    { path: "/paper", chunk: /\/PaperView-[^/]*\.js$/, math: true, faces: 3 },
+    { path: "/gallery", chunk: /\/GalleryView-[^/]*\.js$/, math: false, faces: 2 },
+    { path: "/morph", chunk: /\/FourierMorphDemo-[^/]*\.js$/, math: false, faces: 2 },
+    { path: "/visualize", chunk: /\/VisualizationView-[^/]*\.js$/, math: true, faces: 2 },
 ];
 
 /** The entry script the document names. */
@@ -26,7 +26,7 @@ function entryOf(html: string): string {
 }
 
 test.describe("the document", () => {
-    for (const { path, chunk, math } of PAGES) {
+    for (const { path, chunk, math, faces } of PAGES) {
         test(`${path}: asks for its page's code and styles before any script has run`, async ({ page }) => {
             const asked: string[] = [];
             page.on("request", (r) => asked.push(new URL(r.url()).pathname));
@@ -37,6 +37,9 @@ test.describe("the document", () => {
             expect(asked.filter((u) => chunk.test(u))).toHaveLength(1);
             // A page without math asks for none of KaTeX.
             expect(asked.some((u) => /katex/i.test(u))).toBe(math);
+            // Roman and bold everywhere; the italic where the first screen's text is set in it,
+            // or the paper's lines wrap again as it arrives (a shift of 0.25 on a phone).
+            expect(asked.filter((u) => /\/cmun[^/]*\.woff2$/.test(u))).toHaveLength(faces);
         });
     }
 
@@ -70,9 +73,9 @@ test.describe("the document", () => {
             const sizes = await Promise.all(urls.map(async (u) => (await (await fetch(u)).arrayBuffer()).byteLength));
             return sizes;
         });
-        expect(faces).toHaveLength(2);
+        expect(faces).toHaveLength(3);
         // 157 kB in three before they were cut to the first screen's glyphs.
-        expect(faces.reduce((a, b) => a + b, 0)).toBeLessThan(52_000);
+        expect(faces.reduce((a, b) => a + b, 0)).toBeLessThan(84_000);
         await page.waitForTimeout(4000); // Chrome names an unused preload a few seconds after load.
         expect(warnings).toEqual([]);
     });
