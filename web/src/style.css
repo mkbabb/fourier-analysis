@@ -533,11 +533,26 @@ article.paper-article {
 
 /* The site's corners on glass 11.4, whose own defaults are small and square:
    a control has round ends (an icon on its own is a circle; F.W13, OA-13 and
-   OA-14), a card, sheet or menu 20 px, a mark 8 px. */
+   OA-14), a card or menu 20 px, a mark 8 px. Glass draws badges from the mark
+   and pictures from the card; here a badge keeps its round ends (16 px), a
+   picture the 10 px that sits inside a card's pad, and the least nested corner
+   4 px. */
 :root {
     --radius-control: var(--radius-stadium);
     --radius-surface: 20px;
     --radius-mark: 8px;
+    --radius-badge: var(--radius-pill);
+    --radius-media: var(--radius-lg);
+    --radius-floor: var(--radius-xs);
+}
+
+/* A dialog stands a step rounder than a card (24 px), and the search palette
+   that fills one takes its corner. */
+[data-slot="dialog-content"] {
+    --radius-surface: var(--radius-3xl);
+}
+.search-palette {
+    --radius-card: var(--radius-surface);
 }
 
 /* A control's label stands no smaller than a caption: glass floors the caption

@@ -64,14 +64,6 @@ test.describe("FORTY-FIRST A — the desk is unchanged", () => {
         await expect(stage).toBeVisible({ timeout: 30_000 });
         const box = (await stage.boundingBox())!;
         expect(box.x).toBeCloseTo(16, 0);
-        const card = await stage.evaluate((el) => {
-            const probe = document.createElement("div");
-            probe.style.borderRadius = "var(--radius-card)";
-            el.parentElement!.append(probe);
-            const px = getComputedStyle(probe).borderTopLeftRadius;
-            probe.remove();
-            return px;
-        });
-        expect(await radiusOf(stage)).toBe(card);
+        expect(await radiusOf(stage)).toBe("20px");
     });
 });

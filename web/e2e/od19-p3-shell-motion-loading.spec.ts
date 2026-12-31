@@ -161,7 +161,7 @@ for (const cell of CELLS) {
     test.describe(`OD19 P3 ${cell.scheme} ${cell.width}`, () => {
         test.use({ viewport: { width: cell.width, height: cell.height }, colorScheme: cell.scheme });
 
-        test("F5 · the flush layer stack's first layer is concentric with the aside", async ({ page }) => {
+        test("F5 · the flush layer stack's first layer is concentric with the aside (r ≥ 14px)", async ({ page }) => {
             const viz = seededViz();
             for (const [route, stack] of [
                 [`/v/${viz.slug}`, ".viz-panel-left"],
@@ -179,6 +179,7 @@ for (const cell of CELLS) {
                     };
                 });
                 expect(r.concentric, `${route}: the aside is rounded`).toBeGreaterThan(0);
+                expect(r.layer, `${route} first layer border-top-left-radius`).toBeGreaterThanOrEqual(14);
                 expect(r.layer, `${route} first layer border-top-left-radius`).toBeCloseTo(r.concentric, 1);
             }
         });
