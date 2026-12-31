@@ -422,7 +422,12 @@ watch(
     },
 );
 if (typeof document !== "undefined" && document.fonts) {
-    useEventListener(document.fonts, "loadingdone", () => void fitNavLabel());
+    useEventListener(document.fonts, "loadingdone", (e: FontFaceSetLoadEvent) => {
+        // The maths fonts arrive with the paper and set no name here. Answering
+        // them ran the six trials, each a forced layout, inside the page change.
+        if (e.fontfaces.every((f) => /^["']?KaTeX_/.test(f.family))) return;
+        void fitNavLabel();
+    });
 }
 
 // O16 [49] [57] (owner, 13 Nov: "it should by default be collapsed"): the dock
