@@ -80,6 +80,9 @@ const ROUTE_VIEWS: Record<string, string> = {
 /** The bare address opens Home (`HOME_PATH`, router/routes.ts). */
 const HOME_VIEW = "paper";
 
+/** Pages whose first screen sets italic text: without the face in hand, its lines wrap again as it arrives. */
+const ITALIC_VIEWS = new Set(["paper", "equation"]);
+
 function routePreloads(): Plugin {
     let base = "/";
     return {
@@ -104,6 +107,8 @@ function routePreloads(): Plugin {
                     return seen;
                 };
                 const eager = filesOf(entry.fileName);
+                const italic = Object.keys(bundle).find((f) => /\/cmunti-latin-[^/]*\.woff2$/.test(f));
+                if (!italic) throw new Error("route-preloads: the bundle has no italic face");
                 const files: string[] = [];
                 const routes = Object.fromEntries(
                     Object.entries(ROUTE_VIEWS).map(([segment, view]) => {
@@ -111,7 +116,7 @@ function routePreloads(): Plugin {
                         if (!chunk) throw new Error(`route-preloads: no chunk holds ${view} (/${segment})`);
                         return [
                             segment,
-                            [...filesOf(chunk.fileName)]
+                            [...filesOf(chunk.fileName), ...(ITALIC_VIEWS.has(segment) ? [italic] : [])]
                                 .filter((f) => !eager.has(f))
                                 .map((f) => (files.includes(f) ? files.indexOf(f) : files.push(f) - 1)),
                         ];
@@ -121,8 +126,8 @@ function routePreloads(): Plugin {
                 const script =
                     `(function(){var f=${JSON.stringify(files)},r=${JSON.stringify(routes)},b=${JSON.stringify(base)};` +
                     `(r[location.pathname.slice(b.length).split("/")[0]||${JSON.stringify(HOME_VIEW)}]||[]).forEach(function(i){` +
-                    `var l=document.createElement("link"),c=/\\.css$/.test(f[i]);` +
-                    `l.rel=c?"preload":"modulepreload";if(c)l.as="style";l.crossOrigin="";l.href=b+f[i];document.head.appendChild(l)})})()`;
+                    `var l=document.createElement("link"),a=/\\.css$/.test(f[i])?"style":/\\.woff2$/.test(f[i])?"font":"";` +
+                    `l.rel=a?"preload":"modulepreload";if(a)l.as=a;l.crossOrigin="";l.href=b+f[i];document.head.appendChild(l)})})()`;
                 // Before the entry's own tags: a script after a stylesheet waits for it.
                 const at = html.search(/[ \t]*<script type="module"/);
                 if (at < 0) throw new Error("route-preloads: the document has no entry script");
