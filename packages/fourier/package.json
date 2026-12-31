@@ -1,6 +1,6 @@
 {
     "name": "@mkbabb/fourier",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Fourier series of closed curves: spectra, partial sums, epicycle chains, and a small client for the fourier.babb.dev API.",
     "license": "MIT",
     "author": "Mike Babb",
@@ -23,7 +23,8 @@
         }
     },
     "files": [
-        "dist"
+        "dist",
+        "CHANGELOG.md"
     ],
     "scripts": {
         "build": "tsc -p tsconfig.build.json",
@@ -31,6 +32,7 @@
         "typecheck": "tsc -p tsconfig.json",
         "test": "vitest run --maxWorkers=2",
         "prepublishOnly": "npm run build",
+        "bench": "npm run build && node --expose-gc bench/draws.mjs",
         "test:live": "vitest run --config vitest.live.config.ts --maxWorkers=1"
     },
     "devDependencies": {

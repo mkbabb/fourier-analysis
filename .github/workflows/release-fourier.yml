@@ -3,10 +3,8 @@
 # version. After the publish, the registry's integrity must equal the tarball
 # this job packed, or the job fails.
 #
-# Needs the repository secret NPM_TOKEN (an npm automation token that can
-# publish @mkbabb/*). Once the package exists, npm's trusted publisher can
-# replace it: npmjs.com, @mkbabb/fourier, Settings, Trusted Publisher, GitHub
-# Actions, repository fourier-analysis, workflow release-fourier.yml.
+# npm trusts this workflow (trusted publishing): the job's id-token is the
+# credential, so no npm token is stored.
 name: release @mkbabb/fourier
 
 on:
@@ -48,8 +46,6 @@ jobs:
         run: npm install -g npm@^11.5.1 && npm --version
       - name: Publish
         run: npm publish "${{ steps.pack.outputs.file }}" --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: The registry holds the tarball this job packed
         run: |
           VERSION="$(node -p "require('./package.json').version")"
