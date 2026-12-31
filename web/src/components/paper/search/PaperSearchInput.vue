@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, nextTick } from "vue";
+import { ref, watch } from "vue";
 import { Button } from "@mkbabb/glass-ui/button";
 import { X } from "@lucide/vue";
 import SearchField from "@/components/shared/SearchField.vue";
@@ -18,12 +18,23 @@ function focus() {
     fieldRef.value?.focus();
 }
 
+/* In the open itself, before the palette (⌘K) mounts: the palette takes focus
+   from this field and hands it back when it goes. A focus that landed here a
+   tick later read as focus leaving the palette, which closed it. */
 watch(
     () => props.search.isOpen.value,
     (open) => {
-        if (open) nextTick(focus);
+        if (open) focus();
     },
+    { flush: "sync" },
 );
+
+/* Typing opens the search: after a pick the field holds the focus with the
+   search closed. */
+function type(q: string) {
+    props.search.query.value = q;
+    props.search.open();
+}
 
 /**
  * UIA-F-62 — the in-field ✕ is labelled "Clear search" and it CLEARS: it used
@@ -73,9 +84,9 @@ defineExpose({ focus });
                 : undefined
         "
         :model-value="search.query.value"
-        @input="search.query.value = ($event.target as HTMLInputElement).value"
+        @input="type(($event.target as HTMLInputElement).value)"
         @keydown="search.onKeydown"
-        @focus="search.isOpen.value = true"
+        @focus="search.fieldFocused()"
     >
         <!-- `MISS-DU1`: both action Buttons shipped at the default `md` rung,
              which is `--control-h-md` = `max(2.5rem * --ui-scale,

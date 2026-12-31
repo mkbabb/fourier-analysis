@@ -17,7 +17,7 @@ import {
     SelectTrigger,
 } from "@mkbabb/glass-ui/select";
 import { ConfiguratorLayer, ConfiguratorRow } from "@mkbabb/glass-ui/configurator";
-import { Wand2, ChevronRight, RotateCcw } from "@lucide/vue";
+import { Wand2, ChevronDown, ChevronRight, RotateCcw } from "@lucide/vue";
 import { Tooltip } from "@/components/ui/tooltip";
 import SliderControl from "@/components/ui/SliderControl.vue";
 
@@ -139,6 +139,9 @@ let lastExtractionKey: string | null = null;
  * for (UIA-F-15's held-recompute case, CI 42203111771 and 42236673174).
  */
 async function runRecompute() {
+    // The settings this run is made with: a change made while it is in flight
+    // is not yet computed, and the settings watcher takes it up.
+    const key = currentComputeKey();
     store.beginCompute();
     store.computeError = null;
     try {
@@ -147,7 +150,7 @@ async function runRecompute() {
             n_harmonics: props.nHarmonics,
             n_points: props.nPoints,
         };
-        if (await store.computeContour()) lastComputedKey = currentComputeKey();
+        if (await store.computeContour()) lastComputedKey = key;
     } finally {
         store.endCompute();
     }
@@ -155,6 +158,8 @@ async function runRecompute() {
 
 async function runCompute() {
     if (!store.imageMeta) return;
+    const key = currentComputeKey();
+    const extractionKey = currentExtractionKey();
 
     store.beginCompute();
     store.computeError = null;
@@ -177,8 +182,8 @@ async function runCompute() {
         // O16 frame 50: one image job extracts the outline and computes both
         // series, streaming each piece to the stage as it lands.
         if (await store.computeImage()) {
-            lastComputedKey = currentComputeKey();
-            lastExtractionKey = currentExtractionKey();
+            lastComputedKey = key;
+            lastExtractionKey = extractionKey;
         }
     } finally {
         store.endCompute();
@@ -326,7 +331,10 @@ watch(
             <CollapsibleTrigger as-child>
                 <Button emphasis="quiet" size="sm" class="advanced-trigger">
                     Advanced
-                    <ChevronRight class="transition-transform duration-(--spring-present-duration) ease-(--spring-present)" :class="{ 'rotate-90': advancedOpen }" />
+                    <span class="chevron-pair advanced-chevrons" :data-turned="advancedOpen" aria-hidden="true">
+                        <ChevronRight />
+                        <ChevronDown class="chevron-pair-turned" />
+                    </span>
                 </Button>
             </CollapsibleTrigger>
 
@@ -400,6 +408,10 @@ watch(
    of the canonical glass-ui `collapsible-open` / `collapsible-close` pair. At
    the F.W1 pin the producer ships neither, and the consumer-side shorthands
    that named them are deleted below (G10). */
+.advanced-chevrons {
+    --chevron-turn: 90deg;
+}
+
 .advanced-content {
     overflow: hidden;
 }
@@ -426,19 +438,8 @@ watch(
    `:disabled` is the one disabled channel. */
 
 
-/* A.W3.d — named properties + canonical tokens, no `transition: all`. */
-.slide-down-enter-active {
-    transition: opacity 0.25s var(--ease-out), transform 0.25s var(--ease-out);
-}
-.slide-down-leave-active {
-    transition: opacity 0.15s var(--ease-in), transform 0.15s var(--ease-in);
-}
-.slide-down-enter-from {
-    opacity: 0;
-    transform: translateY(-4px);
-}
-.slide-down-leave-to {
-    opacity: 0;
-    transform: translateY(-4px);
-}
+/* This file's `slide-down` copy is gone: its root slides in under
+   VisualizationView's `<Transition>`, where the parent's copy (later in the
+   bundle) always won it, and that copy gave way to the canon in style.css
+   (the same clocks and travel, and its reduced-motion arm). */
 </style>

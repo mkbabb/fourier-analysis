@@ -180,7 +180,8 @@ test.describe("X·F F.W3 — g4: the scrub session cannot freeze the transport",
         // cancel to the element holding the pointer, inside the slider, and it
         // bubbles to the Slider root, where glass's `release` (11.1.0) closes the
         // session; it is dispatched there, not on the row around the slider.
-        await thumb.dispatchEvent("pointercancel", { bubbles: true });
+        // It names the pointer it cancels: glass closes the session of that one.
+        await thumb.dispatchEvent("pointercancel", { bubbles: true, pointerId: 1 });
         await expect(row).not.toHaveAttribute("data-scrubbing", "true");
 
         const afterCancel = await valueNow(thumb);
@@ -293,7 +294,7 @@ test.describe("FORTY-SECOND C — the timeline's band and fill", () => {
             probe.style.color = "var(--viz-amber)";
             r.appendChild(probe);
             const amber = getComputedStyle(probe).color;
-            probe.style.color = getComputedStyle(range).getPropertyValue("--liquid-fill-tint");
+            probe.style.color = getComputedStyle(range).backgroundColor;
             const fill = getComputedStyle(probe).color;
             probe.remove();
             return { amber, fill };
@@ -301,19 +302,22 @@ test.describe("FORTY-SECOND C — the timeline's band and fill", () => {
         expect(m.fill).toBe(m.amber);
     });
 
-    test("the thumb wears the fill's colour, with nothing painted inside it", async ({ page }) => {
+    test("the fill's round end is the handle, with nothing painted over it", async ({ page }) => {
         const { row } = await openTimeline(page);
         const m = await row.evaluate((r) => {
             const thumb = r.querySelector<HTMLElement>(".slider-thumb")!;
-            const probe = document.createElement("span");
-            probe.style.color = "var(--viz-amber)";
-            r.appendChild(probe);
-            const amber = getComputedStyle(probe).color;
-            probe.remove();
-            return { image: getComputedStyle(thumb).backgroundImage, color: getComputedStyle(thumb).backgroundColor, amber };
+            const range = r.querySelector<HTMLElement>(".slider-range")!;
+            return {
+                image: getComputedStyle(thumb).backgroundImage,
+                color: getComputedStyle(thumb).backgroundColor,
+                knobs: r.querySelectorAll(".slider-knob").length,
+                gap: Math.abs(range.getBoundingClientRect().right - thumb.getBoundingClientRect().right),
+            };
         });
         expect(m.image, "no disc painted in the thumb").toBe("none");
-        expect(m.color, "the thumb is the fill's amber").toBe(m.amber);
+        expect(m.color, "the thumb paints nothing over the fill").toBe("rgba(0, 0, 0, 0)");
+        expect(m.knobs, "no knob stands on the fill").toBe(0);
+        expect(m.gap, "the fill's round end is the handle").toBeLessThanOrEqual(1);
     });
 });
 

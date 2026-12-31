@@ -412,7 +412,7 @@ const hasImage = computed(() => !!store.imageMeta);
  * The sidebar exists only with an image. `sidebarPresent` holds the
  * Configurator's aside column open for as long as the sidebar's content is in
  * the DOM — it opens the moment an image lands (the column's width and the
- * content's translate enter together, on the glass `--spring-panel` pair) and
+ * content's translate enter together, on the glass `--spring-bloom` pair) and
  * closes only after the content's leave has run, so the leave is seen instead
  * of being cut off by the column collapsing under it.
  */
@@ -785,7 +785,7 @@ provide(IMAGE_UPLOAD_KEY, { openPicker: openFilePicker, isDragging: globalDraggi
 
                 <!-- ── Controls aside: the left-panel layer stack ── -->
                 <!-- X.F.W13.c — the sidebar renders only with an image, and arrives
-                     with it (`viz-sidebar`, glass `--spring-panel`, PRM-honoured). -->
+                     with it (`viz-sidebar`, glass `--spring-bloom`, PRM-honoured). -->
                 <Transition name="viz-sidebar" @after-leave="sidebarPresent = false">
                 <!-- X.F.W14U.s (OA-59) placed a consumer `Card` inside the aside; the
                      shell plate still showed around it (the §0cz frame). With
@@ -1127,11 +1127,13 @@ provide(IMAGE_UPLOAD_KEY, { openPicker: openFilePicker, isDragging: globalDraggi
 .panel-swap-enter-active, .panel-swap-leave-active { transition: opacity 0.2s var(--ease-standard), transform 0.2s var(--ease-standard); }
 .panel-swap-enter-from { opacity: 0; transform: translateY(4px); }
 .panel-swap-leave-to { opacity: 0; transform: translateY(-4px); }
+/* Reduced motion: the panels cross-fade in place. */
+@media (prefers-reduced-motion: reduce) {
+    .panel-swap-enter-from, .panel-swap-leave-to { transform: none; }
+}
 
-.slide-down-enter-active { transition: opacity 0.3s var(--ease-standard), transform 0.3s var(--ease-standard); }
-.slide-down-leave-active { transition: opacity 0.2s var(--ease-in), transform 0.2s var(--ease-in); }
-.slide-down-enter-from { opacity: 0; transform: translateY(-8px); }
-.slide-down-leave-to { opacity: 0; transform: translateY(-4px); }
+/* `slide-down` is the canon in style.css (the same clocks and travel, and its
+   reduced-motion arm); this file's copy outranked that arm by scope. */
 
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s var(--ease-standard); }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
@@ -1329,13 +1331,13 @@ provide(IMAGE_UPLOAD_KEY, { openPicker: openFilePicker, isDragging: globalDraggi
    The producer's aside is always in the Configurator's DOM (8.0.0; also at glass
    src 10.0.1), so the host owns its column: with no image the aside takes no box
    and its band closes to zero, and the stage fills the full width. When an image
-   lands the band opens on the glass panel spring while the content translates in
-   on the same pair; it leaves on the panel exit clock. Motion only from the glass
+   lands the band opens on glass's bloom spring, which stops at its rest, while the
+   content translates in on the same pair; it leaves on bloom's exit clock. Motion only from the glass
    motion tokens; under reduced motion none of it moves. */
 :deep(.viz-configurator > [data-slot="configurator"]) {
     transition:
-        grid-template-columns var(--spring-panel-duration) var(--spring-panel),
-        gap var(--spring-panel-duration) var(--spring-panel);
+        grid-template-columns var(--spring-bloom-duration) var(--spring-bloom),
+        gap var(--spring-bloom-duration) var(--spring-bloom);
 }
 /* X.F.W14V.s2 — with the aside closed the detached gap closes with its band
    (glass's `--configurator-detached-gap`), so the stage card fills the studio. */
@@ -1351,7 +1353,7 @@ provide(IMAGE_UPLOAD_KEY, { openPicker: openFilePicker, isDragging: globalDraggi
    the card fades in with its content when the image lands. The sheet form
    stacks the aside under the stage, so there it takes no box until then. */
 :deep(.viz-configurator > [data-slot="configurator"] > .configurator-aside) {
-    transition: opacity var(--spring-panel-duration) var(--ease-out);
+    transition: opacity var(--duration-slow) var(--ease-out);
 }
 [data-sidebar="reserved"] > :deep(.viz-configurator > [data-slot="configurator"] > .configurator-aside) {
     opacity: 0;
@@ -1360,12 +1362,12 @@ provide(IMAGE_UPLOAD_KEY, { openPicker: openFilePicker, isDragging: globalDraggi
     display: none;
 }
 .viz-sidebar-enter-active {
-    transition: opacity var(--spring-panel-duration) var(--ease-out),
-                transform var(--spring-panel-duration) var(--spring-panel);
+    transition: opacity var(--duration-slow) var(--ease-out),
+                transform var(--spring-bloom-duration) var(--spring-bloom);
 }
 .viz-sidebar-leave-active {
-    transition: opacity var(--spring-panel-exit-duration) var(--ease-in),
-                transform var(--spring-panel-exit-duration) var(--ease-in);
+    transition: opacity var(--spring-bloom-exit-duration) var(--ease-in),
+                transform var(--spring-bloom-exit-duration) var(--ease-in);
 }
 .viz-sidebar-enter-from,
 .viz-sidebar-leave-to {

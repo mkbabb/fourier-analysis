@@ -8,7 +8,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@mkbabb/glass-ui/dialog";
-import LeaveSignal from "./LeaveSignal";
 
 /**
  * X.F.W14V.au4 — A2-FO-L1-9: the one destructive-confirm dialog, over glass
@@ -44,8 +43,7 @@ const emit = defineEmits<{
 
 <template>
     <Dialog :open="open" @update:open="emit('update:open', $event)">
-        <DialogContent class="max-w-sm" :dismiss="busy ? 'locked' : 'deliberate'">
-            <LeaveSignal @left="emit('left')" />
+        <DialogContent class="max-w-sm" :dismiss="busy ? 'locked' : 'deliberate'" @leave-finished="emit('left')">
             <DialogHeader>
                 <DialogTitle>{{ title }}</DialogTitle>
                 <DialogDescription>

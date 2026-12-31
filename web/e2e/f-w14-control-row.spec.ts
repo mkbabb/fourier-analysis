@@ -103,18 +103,18 @@ async function census(page: Page, where: string): Promise<Row[]> {
             const trackBg = getComputedStyle(track).backgroundImage;
             const rangeCs = range ? getComputedStyle(range) : null;
             // X·OD19-F7 (owner 2026-10-19) reverses BL-FW14H-1's visible thumb: the
-            // handle is glass's integrated scrubber thumb, the painted fill's leading
-            // edge at the thumb's centre. A separately painted thumb still counts.
+            // handle is glass's integrated scrubber thumb, the painted fill's round
+            // end, which ends with the thumb's box. A separately painted thumb still counts.
             const integrated =
                 root.dataset.variant === "scrubber" &&
                 !!range &&
-                Math.abs(range.getBoundingClientRect().right - (th.left + th.width / 2)) <= 1.5;
+                Math.abs(range.getBoundingClientRect().right - th.right) <= 1.5;
             const thumbVisible = (th.width >= 4 && Number(thumbCs.opacity) > 0) || integrated;
             const rangePaints =
                 !!range &&
                 range.getBoundingClientRect().width > 0 &&
-                (range.classList.contains("glass-liquid-fill") ||
-                    (rangeCs!.backgroundColor !== "rgba(0, 0, 0, 0)" && rangeCs!.backgroundColor !== "transparent"));
+                rangeCs!.backgroundColor !== "rgba(0, 0, 0, 0)" &&
+                rangeCs!.backgroundColor !== "transparent";
             out.push({
                 where,
                 name: thumb.getAttribute("aria-label") ?? root.getAttribute("aria-label") ?? "?",
@@ -123,9 +123,9 @@ async function census(page: Page, where: string): Promise<Row[]> {
                 beneath,
                 inline,
                 thumb: thumbVisible,
-                // OD19-F7: the scrubber's fill is glass's liquid fill at the value's
-                // extent (zero wide at the minimum, Max Contours' "All").
-                fill: rangePaints || /gradient/.test(trackBg) || (integrated && range!.classList.contains("glass-liquid-fill")),
+                // OD19-F7: the scrubber's fill is glass's, one disc of the band at the
+                // minimum (Max Contours' "All").
+                fill: rangePaints || /gradient/.test(trackBg),
                 hint: !!row.querySelector("[data-row-sub]"),
                 height: Math.round(row.getBoundingClientRect().height * 10) / 10,
             });
@@ -200,6 +200,8 @@ async function settle(page: Page): Promise<void> {
                 (a) =>
                     a.playState !== "running" ||
                     !(a.timeline instanceof DocumentTimeline) ||
+                    // The equation's sweep plays: its slider follows with a short glide every frame.
+                    (a.effect as KeyframeEffect).target?.matches(".slider-range, .slider-thumb") ||
                     a.effect?.getTiming().iterations === Infinity,
             ),
     );

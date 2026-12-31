@@ -20,8 +20,10 @@ import { expect, test, type Page } from "@playwright/test";
  *   t3  the state persists per viewer across a reload, both ways.
  *   t4  storage that throws never breaks the page: the ToC shows, the toggle
  *       still works.
- *   t5  prefers-reduced-motion: the hide is instant (no running transition,
- *       the column collapsed in the first frame).
+ *   t5  prefers-reduced-motion: the hide is a short tween, never a cut (the
+ *       column's width on the short clock, not collapsed in the first frame;
+ *       the rail's own reduced-motion rule, which glass's guard zeroed into a
+ *       cut until 11.1.1; owner law: a fade, never a cut).
  *
  * Every figure is read from the served page.
  */
@@ -203,15 +205,21 @@ test.describe("G-t — persistence and motion (1440)", () => {
     test.describe("reduced motion", () => {
         test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-        test("t5 — prefers-reduced-motion: the hide is instant", async ({ page }) => {
+        test("t5 — prefers-reduced-motion: the hide is a short tween, never a cut", async ({ page }) => {
             await openPaper(page);
             await settled(page);
             const toggle = page.getByRole("button", { name: TOGGLE });
             await expect(toggle).toHaveAttribute("aria-expanded", "true");
             const first = await pressToggle(page);
-            expect(first.running.filter((a) => a.ms > 0), "no running transition").toEqual([]);
+            const width = first.running.filter((a) => a.prop === "width");
+            expect(width.length, "the column's width tweens").toBeGreaterThan(0);
+            expect(Math.max(...first.running.map((a) => a.ms)), "on the short clock").toBeLessThanOrEqual(200);
+            expect(Math.min(...width.map((a) => a.ms)), "a tween, never a cut").toBeGreaterThanOrEqual(100);
             const tab = await geometry(page);
-            expect(first.width, "collapsed in the first frame").toBeLessThanOrEqual(tab.toggle!.w + 1);
+            expect(first.width, "not collapsed in the first frame").toBeGreaterThan(tab.toggle!.w + 1);
+            await settled(page);
+            const done = await geometry(page);
+            expect(done.column!.w, "collapsed to the tab once it lands").toBeLessThanOrEqual(done.toggle!.w + 1);
         });
     });
 });

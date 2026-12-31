@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seededViz } from "./fixtures/seed";
+import { sliderAtRest } from "./fixtures/slider";
 import { showView, showViewIfTabbed } from "./fixtures/workspace";
 
 /**
@@ -27,6 +28,7 @@ async function readRow(page: Page) {
     const row = page.locator("[data-control-row]").first();
     await expect(row).toBeVisible({ timeout: 30_000 });
     await row.scrollIntoViewIfNeeded();
+    await sliderAtRest(row.locator(".glass-slider"));
     return row.evaluate((r) => {
         const root = r.querySelector<HTMLElement>(".glass-slider")!;
         const track = r.querySelector<HTMLElement>(".slider-track")!;
@@ -38,7 +40,13 @@ async function readRow(page: Page) {
         // border, or casts a shadow without being glass's own well or its fill.
         // BEFORE: the well's inset edge plus the spectrum thumb's 2 px border and
         // cast (the double outline). AFTER: the well's edge alone frames the row.
-        const thumbPaints = Number(getComputedStyle(thumb).opacity) > 0 && tb.width > 0;
+        const cs = getComputedStyle(thumb);
+        const thumbPaints =
+            !!r.querySelector(".slider-knob") ||
+            cs.backgroundColor !== "rgba(0, 0, 0, 0)" ||
+            cs.backgroundImage !== "none" ||
+            parseFloat(cs.borderTopWidth) > 0 ||
+            cs.boxShadow !== "none";
         const edges = [...root.querySelectorAll<HTMLElement>("*"), root].filter((e) => {
             const cs = getComputedStyle(e);
             if (e.getClientRects().length === 0 || Number(cs.opacity) === 0) return false;
@@ -50,9 +58,10 @@ async function readRow(page: Page) {
             rootBg: getComputedStyle(root).backgroundImage,
             trackBg: getComputedStyle(track).backgroundImage,
             thumbBorder: parseFloat(getComputedStyle(thumb).borderTopWidth),
-            rangeTint: getComputedStyle(range).getPropertyValue("--liquid-fill-tint").trim(),
-            // The integrated handle: the fill's leading edge sits at the thumb's centre.
-            handleGap: Math.abs(rb.right - (tb.left + tb.width / 2)),
+            rangeColor: getComputedStyle(range).backgroundColor,
+            hue: getComputedStyle(root).getPropertyValue("--slider-range-bg").trim(),
+            // The integrated handle: the fill's round end is centred on the value, so it ends with the thumb's box.
+            handleGap: Math.abs(rb.right - tb.right),
             thumbPaints,
             edges: edges.map((e) => String(e.className).split(" ")[0]),
         };
@@ -72,7 +81,8 @@ for (const c of CELLS) {
             expect(m.trackBg, "no local background-image on the track").toBe("none");
             expect(m.rootBg, "no local background-image on the control").toBe("none");
             expect(m.thumbBorder, "no 2 px thumb border").toBe(0);
-            expect(m.rangeTint, "the row hue rides glass's --slider-range-bg").not.toBe("");
+            expect(m.hue, "the row hue rides glass's --slider-range-bg").not.toBe("");
+            expect(m.rangeColor, "and the fill paints").not.toBe("rgba(0, 0, 0, 0)");
             expect(m.handleGap, "the fill's leading edge is the handle").toBeLessThanOrEqual(1.5);
             expect(m.thumbPaints, "the handle is the fill's edge, not a painted thumb").toBe(false);
             expect(m.edges, "one edge: the well's own, no second outline").toEqual([]);
@@ -94,7 +104,12 @@ for (const c of CELLS) {
             await page.waitForTimeout(400);
             const m = await caret.evaluate((el) => {
                 const b = el.getBoundingClientRect();
+                // glass's hint gives way to the pointer (11.4), so a hit test answers what is
+                // under it: marked hoverable for this one read, it answers what is on top.
+                const plate = el.closest<HTMLElement>('[data-reveal="tooltip"]')!;
+                plate.toggleAttribute("data-hoverable", true);
                 const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+                plate.toggleAttribute("data-hoverable", false);
                 const clippers: string[] = [];
                 for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
                     const cs = getComputedStyle(e);

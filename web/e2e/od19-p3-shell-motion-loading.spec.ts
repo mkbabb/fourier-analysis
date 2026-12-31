@@ -171,8 +171,16 @@ for (const cell of CELLS) {
                 if (cell.width < 1024) await showViewIfTabbed(page, "Controls");
                 const layer = page.locator(`${stack} .configurator-layer`).first();
                 await expect(layer).toBeVisible({ timeout: 30_000 });
-                const r = await layer.evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius));
-                expect(r, `${route} first layer border-top-left-radius`).toBeGreaterThanOrEqual(14);
+                const r = await layer.evaluate((e) => {
+                    const aside = getComputedStyle(e.closest(".configurator-aside")!);
+                    return {
+                        layer: parseFloat(getComputedStyle(e).borderTopLeftRadius),
+                        concentric: parseFloat(aside.borderTopLeftRadius) - parseFloat(aside.borderTopWidth),
+                    };
+                });
+                expect(r.concentric, `${route}: the aside is rounded`).toBeGreaterThan(0);
+                expect(r.layer, `${route} first layer border-top-left-radius`).toBeGreaterThanOrEqual(14);
+                expect(r.layer, `${route} first layer border-top-left-radius`).toBeCloseTo(r.concentric, 1);
             }
         });
 
@@ -256,15 +264,21 @@ test.describe("OD19 P3 · loading states are glass Skeletons in the stage's shap
         await expect(page.locator("main")).not.toContainText(LOADER_TEXT);
     });
 
-    test("reduced motion: a route push swaps with no transition", async ({ page }) => {
+    test("reduced motion: a route push cross-fades in 150 ms, and nothing moves", async ({ page }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.addInitScript(recordViewTransitions);
         await page.goto("/gallery");
         await expect(page.locator(".app-dock")).toBeVisible({ timeout: 30_000 });
         await page.waitForTimeout(500);
         const t = await pushAndTrace(page, "/paper", 600);
-        expect(t.vtFrames, JSON.stringify(t)).toBe(0);
-        expect(t.vts, `glass opens no view transition under reduced motion ${JSON.stringify(t)}`).toHaveLength(0);
+        // The owner's law: reduced motion is a fade, never a cut.
+        const route = t.vts.filter((v) => v.types.includes("route"));
+        expect(route, `one route view transition ${JSON.stringify(t)}`).toHaveLength(1);
+        expect(route[0].ready && route[0].finished, JSON.stringify(t)).toBe(true);
+        expect(route[0].newRoot.map((a) => a.from), "the arriving page fades in from nothing").toEqual(["0"]);
+        expect(route[0].newRoot[0].duration, "on glass's reduced-motion clock").toBeLessThanOrEqual(150);
+        expect(t.vtFrames, `the fade is drawn ${JSON.stringify(t)}`).toBeGreaterThanOrEqual(3);
+        expect(t.dockMoves, "the dock holds still").toBe(0);
         await expect(page).toHaveURL(/\/paper$/);
     });
 });

@@ -19,7 +19,6 @@ import { basisChips } from "@/components/visualization/lib/basis-display";
 import { VIZ_COLORS } from "@/lib/colors";
 import TierMark from "./TierMark.vue";
 import TierControl from "./TierControl.vue";
-import LeaveSignal from "@/components/shared/LeaveSignal";
 import {
     ArrowRight,
     Eye,
@@ -48,7 +47,7 @@ const imageSource = useImageSources(() => [overlayHref.value]);
  */
 const emit = defineEmits<{
     close: [];
-    /** The card's leave has finished (its content unmounted). */
+    /** The card's leave has finished (glass's `leave-finished`). */
     left: [];
     like: [slug: string];
     /** UIA-F-96: the visualization's slug — the saved entity opens at `/v/`. */
@@ -121,8 +120,8 @@ function focusTitle(e: Event) {
             scroll
             class="max-w-[28rem]"
             @open-auto-focus="focusTitle"
+            @leave-finished="emit('left')"
         >
-            <LeaveSignal @left="emit('left')" />
             <DialogHeader>
                 <DialogTitle class="font-serif-math" tabindex="-1" data-initial-focus>
                     {{ name }}

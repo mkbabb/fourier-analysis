@@ -24,7 +24,6 @@ import { problemDetail } from "@/lib/api-problem";
 import { useAuthStore } from "@/stores/auth";
 import * as api from "@/lib/api";
 import type { ApiToken } from "@/lib/api";
-import LeaveSignal from "@/components/shared/LeaveSignal";
 
 const auth = useAuthStore();
 const tokens = ref<ApiToken[]>([]);
@@ -147,8 +146,7 @@ const columns: DataTableColumn<TokenRow>[] = [
         </DataTable>
 
         <Dialog :open="mintedOpen" @update:open="(open: boolean) => (mintedOpen = open)">
-            <DialogContent>
-                <LeaveSignal @left="onTokenLeft" />
+            <DialogContent @leave-finished="onTokenLeft">
                 <DialogHeader>
                     <DialogTitle>Your new token</DialogTitle>
                     <DialogDescription>Copy it now. It won’t be shown again.</DialogDescription>

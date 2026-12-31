@@ -64,6 +64,6 @@ test.describe("FORTY-FIRST A — the desk is unchanged", () => {
         await expect(stage).toBeVisible({ timeout: 30_000 });
         const box = (await stage.boundingBox())!;
         expect(box.x).toBeCloseTo(16, 0);
-        expect(await radiusOf(stage)).toBe("16px");
+        expect(await radiusOf(stage)).toBe("20px");
     });
 });

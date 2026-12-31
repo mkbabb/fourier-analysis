@@ -146,6 +146,8 @@ test.describe("UIA-F-63 / UIA-F-65 — the palette's empty and Clear states", ()
         const dialog = await openPalette(page);
         await expect(dialog.getByRole("combobox")).toHaveValue("");
         await page.waitForTimeout(300);
+        await expect(dialog, "the palette stays open once it has taken focus").toBeVisible();
+        await expect(dialog.getByRole("combobox")).toBeFocused();
         await expect(dialog.getByText("No results")).toHaveCount(0);
         await dialog.getByRole("combobox").fill("qqqqzzzzxxxx");
         await expect(dialog.getByText("No results")).toBeVisible();

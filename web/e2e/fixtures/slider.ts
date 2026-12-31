@@ -43,3 +43,29 @@ export function controlRow(scope: Page | Locator, name: string | RegExp): Locato
     const page = "page" in scope ? scope.page() : scope;
     return scope.locator("[data-control-row]", { has: slider(page, name) });
 }
+
+/**
+ * A slider at rest: its value has held for a quarter second and nothing on it
+ * is gliding (the page's first compute moves Harmonics to Auto's count).
+ */
+export async function sliderAtRest(root: Locator): Promise<void> {
+    await root.evaluate(
+        (el) =>
+            new Promise<void>((done) => {
+                const value = () => el.querySelector("[role=slider]")?.getAttribute("aria-valuenow");
+                let last = value();
+                let since = performance.now();
+                const tick = () => {
+                    const now = value();
+                    const gliding = el.getAnimations({ subtree: true }).some((a) => a.playState === "running");
+                    if (now !== last || gliding) {
+                        last = now;
+                        since = performance.now();
+                    }
+                    if (performance.now() - since > 250) done();
+                    else requestAnimationFrame(tick);
+                };
+                tick();
+            }),
+    );
+}

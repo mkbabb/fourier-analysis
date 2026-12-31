@@ -504,7 +504,7 @@ test.describe("X.F.W14U.vedit — the contour editor", () => {
         await page.mouse.move(2, 2);
         const magnet = await page.getByRole("menu").evaluate((menu) => {
             // X·OD19-F7 (976a704): the radius is glass's integrated-thumb
-            // scrubber; its hue is the `.slider-range` fill's tint.
+            // scrubber; its hue is the `.slider-range` fill's colour.
             const row = menu.querySelector("[data-control-row] .slider-range") as HTMLElement | null;
             const resolve = (v: string) => {
                 const s = document.createElement("span");
@@ -515,7 +515,7 @@ test.describe("X.F.W14U.vedit — the contour editor", () => {
                 return c;
             };
             return row
-                ? { track: resolve(getComputedStyle(row).getPropertyValue("--liquid-fill-tint").trim()), owner: resolve("var(--viz-amber)") }
+                ? { track: resolve(getComputedStyle(row).backgroundColor), owner: resolve("var(--viz-amber)") }
                 : null;
         });
         expect(magnet, "the Magnet radius is in the menu").not.toBeNull();
@@ -624,7 +624,7 @@ test.describe("X.F.W14U.vedit — the equation panel", () => {
             const metric = el.querySelector(".metric") as HTMLElement;
             const value = el.querySelector(".metric__value") as HTMLElement;
             // The Terms row is glass's integrated-thumb scrubber (X·OD19-F7,
-            // 976a704): its fill paints `--liquid-fill-tint` on `.slider-range`.
+            // 976a704): its fill paints `.slider-range`.
             const row = el.querySelector("[data-control-row] .slider-range") as HTMLElement | null;
             const resolve = (v: string) => {
                 const s = document.createElement("span");
@@ -638,7 +638,7 @@ test.describe("X.F.W14U.vedit — the equation panel", () => {
                 destructive,
                 metric: getComputedStyle(metric).color,
                 value: getComputedStyle(value).color,
-                range: row ? resolve(getComputedStyle(row).getPropertyValue("--liquid-fill-tint").trim()) : null,
+                range: row ? resolve(getComputedStyle(row).backgroundColor) : null,
                 owner: resolve("var(--viz-fourier)"),
                 pct: value.textContent,
             };

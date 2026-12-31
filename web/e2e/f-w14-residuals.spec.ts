@@ -36,15 +36,15 @@ async function openEmpty(page: Page): Promise<void> {
 test.describe("F.W14.r — the desktop ToC (F.W13 `.a` residuals)", () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
-    test("G-r1 — scroll-to-top is a glass Button beside the disclosure, and it acts", async ({ page }) => {
+    test("G-r1 — scroll-to-top is a glass dock seat beside the disclosure, and it acts", async ({ page }) => {
         await openPaper(page);
         const header = page.locator(".paper-sidebar .sidebar-header");
         const top = header.getByRole("button", { name: "Scroll to top" });
         const disclosure = header.getByRole("button", { name: "Contents", exact: true });
         await expect(top).toHaveCount(1);
         await expect(disclosure).toHaveCount(1);
-        // The glass primitive, and a sibling of the disclosure — never its seat.
-        await expect(top).toHaveAttribute("data-slot", "button");
+        // A seat of glass's dock (O16 [58]), and a sibling of the disclosure — never its seat.
+        await expect(top).toHaveAttribute("data-glass-dock-seat", "");
         await expect(disclosure).toHaveAttribute("aria-expanded", "true");
         const sameGroup = await top.evaluate(
             (el, other) => el.parentElement === other?.parentElement && el !== other,

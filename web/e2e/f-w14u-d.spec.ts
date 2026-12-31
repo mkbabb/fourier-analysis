@@ -63,6 +63,8 @@ async function loadAtRest(page: Page, mobile: boolean, setup?: (page: Page) => P
                         (a) =>
                             a.playState !== "running" ||
                             !(a.timeline instanceof DocumentTimeline) ||
+                            // While the picture plays, its timeline follows with a short glide every frame.
+                            (a.effect as KeyframeEffect).target?.matches(".slider-range, .slider-thumb") ||
                             a.effect?.getTiming().iterations === Infinity,
                     ),
             ),

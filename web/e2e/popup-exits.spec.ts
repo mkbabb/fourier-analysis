@@ -108,17 +108,24 @@ test.describe("the paper's desktop search", () => {
     test("the ⌘K palette keeps its rows through the leave of a pick", async ({ page }) => {
         await openPaper(page);
         await page.keyboard.press("ControlOrMeta+k");
-        const palette = page.locator("[data-slot=dialog-content].search-palette");
+        const palette = page.locator("[data-slot=dialog-content]:has(.search-palette)");
         await expect(palette).toBeVisible();
         await page.keyboard.type("parseval");
         await expect(palette.getByRole("option").first()).toBeVisible({ timeout: 15_000 });
         const film = await filmLeave(
             page,
-            "[data-slot=dialog-content].search-palette",
+            "[data-slot=dialog-content]:has(.search-palette)",
             () => page.keyboard.press("Enter"),
             { probe: { selector: "[role=option]" } },
         );
         expectEasedLeave(film, "palette, pick", { held: true });
+        // The pick is carried out when the palette has gone, not inside its leave.
+        expect(film.longestFrame, "a stalled frame inside the leave").toBeLessThan(100);
+        // Focus is back in the sidebar's field, and typing there searches.
+        const field = page.getByRole("combobox", { name: "Search the paper" }).first();
+        await expect(field).toBeFocused();
+        await page.keyboard.type("parseval");
+        await expect(page.locator(".paper-search-results [role=option]").first()).toBeVisible({ timeout: 15_000 });
     });
 });
 

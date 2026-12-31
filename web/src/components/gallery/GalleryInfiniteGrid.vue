@@ -70,14 +70,13 @@ const emit = defineEmits<{
             <!-- X.F.W14U.gallery — UIA-F-184 ⊕ UIA-F-247: loading is glass
                  Skeleton cards in the grid's own measure (the hand-rolled
                  transparent-topped ring is retired, F-71's carry), and the "N
-                 loaded" / "No more entries" chatter is gone. LAST-TEN F-02:
-                 the next page's row spans the grid's width (`w-full`; in the
-                 loader's centring row it shrank to one column), and the first
-                 page announces itself from the grid above. -->
+                 loaded" / "No more entries" chatter is gone. The next
+                 page's row takes the list's width, and the first page announces
+                 itself from the grid above. -->
             <template #loading>
                 <div
                     v-if="entries.length"
-                    class="gallery-grid grid w-full gap-3 pt-3"
+                    class="gallery-grid grid gap-3 pt-3"
                     role="status"
                     aria-label="Loading more visualizations"
                 >

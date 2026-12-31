@@ -775,4 +775,15 @@ onUnmounted(() => {
     opacity: 0;
     transform: scale(0.8);
 }
+
+/* Reduced motion: the bar and the back button fade in place, without their
+   travel or scale (a fade, never a cut). */
+@media (prefers-reduced-motion: reduce) {
+    .slide-down-enter-from,
+    .slide-down-leave-to,
+    .fade-scale-enter-from,
+    .fade-scale-leave-to {
+        transform: none;
+    }
+}
 </style>

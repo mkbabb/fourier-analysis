@@ -178,11 +178,11 @@ for (const scheme of ["light", "dark"] as const) {
                     const fields = panel.locator("[data-admin-field]");
                     if (p.tab === "Flagged") expect.soft(await fields.count(), "tier is a labelled field").toBeGreaterThanOrEqual(n);
                     // X.F.W14V.au4 (A2-FO-L1-27): a field's label is its column
-                    // header in the table, or its `dt` in the card projection.
+                    // header in the table, or its `.data-table-card-label` in the card projection.
                     for (const f of await fields.all()) {
                         const label = await f.evaluate((el) => {
-                            const dd = el.closest("dd");
-                            if (dd) return dd.previousElementSibling?.tagName === "DT" ? dd.previousElementSibling.textContent ?? "" : "";
+                            const field = el.closest(".data-table-card-field");
+                            if (field) return field.querySelector(".data-table-card-label")?.textContent ?? "";
                             const td = el.closest("td");
                             if (!td) return "";
                             const i = Array.from(td.parentElement!.children).indexOf(td);

@@ -61,8 +61,11 @@ async function open(page: Page, path: string): Promise<Locator> {
     await expect(dock).toHaveClass(COLLAPSED, { timeout: 30_000 });
     await settled(dock);
     const seal = dock.getByRole("button", { name: "Expand dock" });
-    if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) await seal.hover();
-    else await seal.tap();
+    if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
+        // glass's dock opens on a hover the pointer moves into.
+        await page.mouse.move(5, 5);
+        await seal.hover();
+    } else await seal.tap();
     await expect(dock).toHaveClass(EXPANDED);
     await settled(dock);
     await expect(dock.locator(".dock-layer--full .nav-trigger")).toBeVisible();

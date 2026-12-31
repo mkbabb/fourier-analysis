@@ -1,46 +1,16 @@
 /**
- * Utilities for working with pre-computed Fourier path data.
- *
- * All Fourier decompositions are pre-computed in Python and shipped as
- * static JSON. This module handles:
- * - Interpolating between two same-length point arrays
- * - Selecting the right harmonic level for a given animation t
+ * The curves the theme seat and /morph draw: each drawing's harmonic levels as
+ * point arrays, summed from its series, and the blends between them.
  */
 
-import type { BasisComponent } from "./types";
+/** One term of a drawing's series: its frequency, and its coefficient's real and imaginary parts. */
+export type SeriesTerm = number[];
 
-/** Pre-computed Fourier path data (matches Python script output). */
-export interface FourierPathData {
-    original: { x: number[]; y: number[] };
-    decomposition: {
-        basis: string;
-        domain: [number, number];
-        components: BasisComponent[];
-    };
-    partial_sums: Record<string, { x: number[]; y: number[] }>;
-    eval_points: number[];
-    levels: number[];
-    n_harmonics: number;
-    n_samples: number;
-    n_eval: number;
-}
-
-/** A pre-processed shape ready for morphing. */
+/** A drawing's levels, ready for morphing. */
 export interface FourierShape {
-    data: FourierPathData;
-    /** Pre-converted point arrays for each level: level → [x,y][] */
+    levels: number[];
+    /** The curve at each level: level → [x,y][] */
     pointsByLevel: Map<number, [number, number][]>;
-}
-
-/**
- * Convert {x[], y[]} to [[x,y], ...] point array.
- *
- * FR-AH-37 — module-private. It was exported and had exactly one caller, in
- * this file: a public surface with no public consumer, which a dead-code sweep
- * cannot see because the export IS the reference.
- */
-function xyToPoints(xy: { x: number[]; y: number[] }): [number, number][] {
-    return xy.x.map((x, i): [number, number] => [x, xy.y[i]]);
 }
 
 // The SVG emission (Catmull-Rom through every point, 2dp at emission: X.F.W4
@@ -48,39 +18,30 @@ function xyToPoints(xy: { x: number[]; y: number[] }): [number, number][] {
 // `pointsToSvgPath` it replaces.
 
 /**
- * Pre-process a FourierPathData into a FourierShape with cached point arrays.
- *
- * X.F.W4 · SP-19 — DMT N-15, THE THROW AT PREPARE.
- *
- * This module's error posture was uniformly silent, and the silence compounded:
- * a renamed or dropped `partial_sums` key was swallowed by `if (ps)`, bracketing
- * degraded through `loPoints ?? hiPoints ?? []`, an empty array became `d=""`,
- * and the result was an INVISIBLE GLYPH with no diagnostic anywhere — a data
- * contract break that renders as a design choice. The asset is a build input,
- * so an empty map can only mean the shipped JSON and this code disagree about
- * its shape, and that is worth failing loudly at prepare rather than silently at
- * paint.
+ * Sum a drawing's series at each of `levels`, at `n` even steps of the curve.
+ * A level L is the first 2L + 1 terms in the order given, so each level adds to
+ * the one before it and the whole set costs one pass over the terms.
  */
-export function prepareFourierShape(data: FourierPathData): FourierShape {
+export function prepareFourierShape(terms: SeriesTerm[], levels: number[], n: number): FourierShape {
+    if (!terms.length || !levels.length) throw new Error("prepareFourierShape: a drawing with no terms or no levels draws nothing.");
+    const cos = Float64Array.from({ length: n }, (_, i) => Math.cos((2 * Math.PI * i) / n));
+    const sin = Float64Array.from({ length: n }, (_, i) => Math.sin((2 * Math.PI * i) / n));
+    const x = new Float64Array(n);
+    const y = new Float64Array(n);
     const pointsByLevel = new Map<number, [number, number][]>();
-
-    for (const level of data.levels) {
-        const key = String(level);
-        const ps = data.partial_sums[key];
-        if (ps) {
-            pointsByLevel.set(level, xyToPoints(ps));
+    let summed = 0;
+    for (const level of levels) {
+        for (const end = Math.min(terms.length, 2 * level + 1); summed < end; summed++) {
+            const [k, re, im] = terms[summed];
+            for (let i = 0; i < n; i++) {
+                const at = (((k * i) % n) + n) % n;
+                x[i] += re * cos[at] - im * sin[at];
+                y[i] += re * sin[at] + im * cos[at];
+            }
         }
+        pointsByLevel.set(level, Array.from(x, (v, i): [number, number] => [v, y[i]]));
     }
-
-    if (pointsByLevel.size === 0) {
-        throw new Error(
-            `prepareFourierShape: no usable levels — ${data.levels.length} declared in \`levels\`, ` +
-                `none present in \`partial_sums\` (keys: ${Object.keys(data.partial_sums).join(", ") || "none"}). ` +
-                `The shape asset and this reader disagree about its shape.`,
-        );
-    }
-
-    return { data, pointsByLevel };
+    return { levels, pointsByLevel };
 }
 
 /**
@@ -135,7 +96,7 @@ export function interpolateAtHarmonicLevel(
     shape: FourierShape,
     harmonicLevel: number,
 ): [number, number][] {
-    const levels = shape.data.levels;
+    const levels = shape.levels;
     const maxLevel = levels[levels.length - 1];
     const clamped = Math.max(levels[0], Math.min(maxLevel, harmonicLevel));
 

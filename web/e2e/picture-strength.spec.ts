@@ -279,6 +279,8 @@ for (const scheme of ["light", "dark"] as const) {
                 amber,
                 fill: rgba(getComputedStyle(range).backgroundColor),
                 thumb: rgba(getComputedStyle(el).backgroundColor),
+                knobs: root.querySelectorAll(".slider-knob").length,
+                gap: Math.abs(range.getBoundingClientRect().right - el.getBoundingClientRect().right),
                 thumbBlock: el.getBoundingClientRect().height,
                 trackBlock: track.getBoundingClientRect().height,
             };
@@ -286,7 +288,9 @@ for (const scheme of ["light", "dark"] as const) {
         const near = (a: number[], b: number[]) => Math.max(...[0, 1, 2].map((k) => Math.abs(a[k]! - b[k]!)));
         expect(near(paint.fill, paint.amber), `the fill (${paint.fill}) is the site's amber (${paint.amber})`).toBeLessThanOrEqual(4);
         expect(paint.fill[3], "and stands at glass's strength").toBeGreaterThan(200);
-        expect(near(paint.thumb, paint.fill), `the thumb (${paint.thumb}) wears the fill's colour, so the fill's end is the handle`).toBeLessThanOrEqual(4);
+        expect(paint.thumb[3], `the thumb (${paint.thumb}) paints nothing over the fill`).toBe(0);
+        expect(paint.knobs, "no knob stands on the fill").toBe(0);
+        expect(paint.gap, "the fill's round end is the handle").toBeLessThanOrEqual(1);
         expect(paint.thumbBlock, "no thumb stands taller than the bar").toBeLessThanOrEqual(paint.trackBlock + 0.5);
     });
 }

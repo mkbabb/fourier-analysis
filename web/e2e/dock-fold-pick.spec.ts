@@ -14,7 +14,10 @@ import { expect, test, type Page } from "@playwright/test";
  * 200 to 450 ms. Filmed per animation frame: from the pick until the fold has
  * landed and the run has taken the new route, the mark (wherever it shows)
  * stays within a few px of where it comes to rest, is home once the plate has
- * closed, and never jumps.
+ * closed, and never jumps. And the trigger that opened the menu goes with the
+ * run: on glass 11.1.4 the opening tap's click landed on the menu's own layer,
+ * so the dock took the trigger for a press in flight and left it drawn and
+ * pressable beside the folded seal until the next press.
  */
 
 interface Frame {
@@ -103,6 +106,22 @@ for (const vp of [
                     await expect(page).toHaveURL(pick.url);
                     const frames = await filmed(page);
                     await expect(page.locator(".app-dock")).toHaveClass(/(^|\s)collapsed(\s|$)/);
+
+                    // Folded and settled, nothing of the run is drawn or pressable.
+                    const left = await page.locator(".app-dock .dock-layer--full").evaluate((run) => {
+                        const ink = (el: Element | null) => {
+                            let o = 1;
+                            for (let e = el; e; e = e.parentElement) o *= Number.parseFloat(getComputedStyle(e).opacity);
+                            return o;
+                        };
+                        return [...run.querySelectorAll<HTMLElement>("a, button")]
+                            .filter((seat) => {
+                                const shown = getComputedStyle(seat).visibility === "visible" && ink(seat) > 0.01;
+                                return shown || (seat.getClientRects().length > 0 && !seat.closest("[inert]"));
+                            })
+                            .map((seat) => seat.getAttribute("aria-label") ?? seat.textContent?.trim());
+                    });
+                    expect(left, "no seat of the run stands beside the folded seal").toEqual([]);
 
                     // Where the mark rests once the fold has landed (beside a
                     // persistent seat, such as the phone's Controls on /equation,

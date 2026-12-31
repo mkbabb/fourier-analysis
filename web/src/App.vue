@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onScopeDispose, ref, useTemplateRef, watch } from "vue";
+import { useMediaQuery } from "@vueuse/core";
 import { RouterView, useRouter } from "vue-router";
 import { TooltipProvider } from "@mkbabb/glass-ui/tooltip";
 import { Toaster } from "@mkbabb/glass-ui/toast";
@@ -105,6 +106,7 @@ const mainEl = useTemplateRef<HTMLElement>("main");
 const { shellScroller } = usePageScroll();
 watch(mainEl, (el) => { shellScroller.value = el ?? null; }, { immediate: true });
 const router = useRouter();
+const phone = useMediaQuery("(width < 640px)");
 const offsets = new Map<string, number>();
 
 function historyKey(): string {
@@ -229,7 +231,7 @@ onScopeDispose(() => {
          at the edge opposite the controls. The Configurator's aside is the
          right-hand column at every ≥ lg width and runs to the shell's foot (to
          y 756 of 768 at 1024, 732 of 800 at 1280), so glass's default
-         bottom-right corner lands the toast on the controls pane. Below sm the
-         Toaster spans the top edge whatever the position. -->
-    <Toaster position="bottom-left" />
+         bottom-right corner lands the toast on the controls pane. On a phone the
+         foot is the stage dock's, so there it seats at the top. -->
+    <Toaster :position="phone ? 'top-left' : 'bottom-left'" />
 </template>

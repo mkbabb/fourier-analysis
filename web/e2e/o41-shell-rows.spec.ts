@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seededViz } from "./fixtures/seed";
+import { sliderAtRest } from "./fixtures/slider";
 import { showView } from "./fixtures/workspace";
 
 /**
@@ -17,22 +18,25 @@ async function equation(page: Page): Promise<void> {
 test.describe("desk rows", () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
-    test("audit 14: nothing the site paints sits inside a slider's thumb; it wears the fill's colour", async ({ page }) => {
+    test("audit 14: nothing sits inside a slider's thumb; the fill's round end is the handle", async ({ page }) => {
         await equation(page);
         const row = page.locator("[data-control-row] .glass-slider").first();
         await expect(row).toBeVisible();
+        await sliderAtRest(row);
         const m = await row.evaluate((r) => {
             const thumb = r.querySelector<HTMLElement>(".slider-thumb")!;
             const range = r.querySelector<HTMLElement>(".slider-range")!;
-            const probe = document.createElement("span");
-            probe.style.color = getComputedStyle(range).getPropertyValue("--liquid-fill-tint");
-            r.appendChild(probe);
-            const fill = getComputedStyle(probe).color;
-            probe.remove();
-            return { image: getComputedStyle(thumb).backgroundImage, color: getComputedStyle(thumb).backgroundColor, fill };
+            return {
+                image: getComputedStyle(thumb).backgroundImage,
+                color: getComputedStyle(thumb).backgroundColor,
+                knobs: r.querySelectorAll(".slider-knob").length,
+                gap: Math.abs(range.getBoundingClientRect().right - thumb.getBoundingClientRect().right),
+            };
         });
         expect(m.image, "no disc painted in the thumb").toBe("none");
-        expect(m.color, "the thumb is the fill's colour").toBe(m.fill);
+        expect(m.color, "the thumb paints nothing over the fill").toBe("rgba(0, 0, 0, 0)");
+        expect(m.knobs, "no knob stands on the fill").toBe(0);
+        expect(m.gap, "the fill's round end is the handle").toBeLessThanOrEqual(1);
     });
 
     test("audit 23: /equation's controls card ends with its content", async ({ page }) => {
