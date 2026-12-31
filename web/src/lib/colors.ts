@@ -16,7 +16,6 @@
  * clips it into sRGB; both report failure as a Result, never a throw).
  */
 
-import { createTokenColorCache } from "@mkbabb/glass-ui/dom";
 // X·F F-D11: both from `./color`. At 4.2.0 `./css` is the whole CSS grammar
 // (its chunk alone is ~249 KB unpacked) and it rode every route's cold load
 // (od19: cold JS 1 606 KB over the 1 550 bar); `./color` carries the same
@@ -99,11 +98,30 @@ function cssColorToHex(css: string): string | null {
 }
 
 /**
- * One cached cascade probe per unique token expression — the un-wrap is a
- * forced synchronous reflow, so it runs once per token and is dropped wholesale
- * when the cascade changes.
+ * One hidden element per token, its `color` the token, all under one host the
+ * page never draws. Reading them back is one style pass for the lot, however
+ * many there are, and none of it is the page's. Writing the token onto <html>
+ * and reading it back, one token at a time, restyled the whole document each
+ * time: five passes in the frame of a theme press.
  */
-const tokenColors = createTokenColorCache();
+let probeHost: HTMLElement | null = null;
+const probes = new Map<string, HTMLElement>();
+
+function probeFor(property: string): HTMLElement {
+    let probe = probes.get(property);
+    if (!probe) {
+        if (!probeHost) {
+            probeHost = document.createElement("div");
+            probeHost.style.display = "none";
+            document.body.append(probeHost);
+        }
+        probe = document.createElement("i");
+        probe.style.color = `var(${property})`;
+        probeHost.append(probe);
+        probes.set(property, probe);
+    }
+    return probe;
+}
 
 /**
  * The `--viz-*` custom properties this palette tracks, by `VIZ_COLORS` key.
@@ -158,24 +176,15 @@ export const VIZ_COLORS = reactive({
 export function resolveVizColors(): void {
     if (typeof document === "undefined") return;
 
-    const root = document.documentElement;
-    // One `getComputedStyle` handle and one batched read for the whole pass: the
-    // probe below writes inline style, so an interleaved read would force its
-    // own style recalculation per token.
-    const computed = getComputedStyle(root);
-    const declared = VIZ_TOKENS.map(
-        ([key, property]) =>
-            [key, property, computed.getPropertyValue(property).trim()] as const,
-    );
-
-    tokenColors.invalidate();
-
-    for (const [key, property, value] of declared) {
+    // Every probe is in place before the first is read, so the reads share one pass.
+    const read = VIZ_TOKENS.map(([key, property]) => [key, property, probeFor(property)] as const);
+    const root = getComputedStyle(document.documentElement);
+    for (const [key, property, probe] of read) {
         // `var(--unset)` is guaranteed-invalid at computed-value time, so probing
         // an unset property reads back the inherited `color` — a wrong answer
         // rather than a miss.
-        if (!value) continue;
-        const hex = cssColorToHex(tokenColors.resolve(`var(${property})`, root));
+        if (!root.getPropertyValue(property).trim()) continue;
+        const hex = cssColorToHex(getComputedStyle(probe).color);
         if (hex) VIZ_COLORS[key] = hex;
     }
 }
@@ -183,11 +192,10 @@ export function resolveVizColors(): void {
 /**
  * A theme token's used colour as hex (the page ground for the browser's
  * `theme-color`, which reads no tokens), or null when it cannot be read.
- * Read after `resolveVizColors` on a flip, so the probe cache is current.
  */
 export function tokenHex(property: string): string | null {
     if (typeof document === "undefined") return null;
-    return cssColorToHex(tokenColors.resolve(`var(${property})`, document.documentElement));
+    return cssColorToHex(getComputedStyle(probeFor(property)).color);
 }
 
 /**
