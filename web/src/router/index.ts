@@ -56,12 +56,22 @@ function namesItsSubject(to: RouteLocationNormalized, from: RouteLocationNormali
     return page(to) !== undefined && page(to) === page(from) && bare(from) && !bare(to);
 }
 
-router.beforeResolve((to, from) => {
+/** The navigation under way; an older one that wakes from its wait below has been superseded. */
+let latest: RouteLocationNormalized | null = null;
+router.beforeEach((to) => {
+    latest = to;
+});
+
+router.beforeResolve(async (to, from) => {
     // Flush any release left parked by a prior aborted navigation so the
     // browser's view-transition queue can never deadlock.
     releaseSwap?.();
     releaseSwap = null;
     if (from === START_LOCATION || to.path === from.path || namesItsSubject(to, from) || transitionRunning) return;
+    // The route's code has just been read and run. The page it draws is mounted
+    // in a task of its own, so the two are not one freeze.
+    await new Promise((resolve) => setTimeout(resolve));
+    if (latest !== to || transitionRunning) return;
     const swapped = new Promise<void>((resolve) => {
         releaseSwap = resolve;
     });
