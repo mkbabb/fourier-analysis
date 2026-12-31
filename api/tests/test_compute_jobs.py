@@ -441,7 +441,6 @@ def test_the_image_jobs_extraction_reports_the_drawings_checkpoints(monkeypatch,
     import numpy as np
 
     from api.config import settings
-    from api.routers.images import IMAGE_JOB_STAGES
     from api.services import database
     from fourier_analysis.contours import drawing
 
@@ -490,7 +489,7 @@ def test_the_image_jobs_extraction_reports_the_drawings_checkpoints(monkeypatch,
     names = [(ev, d.get("stage")) for _, ev, d in got]
     assert got[-1][1] == "result", names
     cut = names.index(("partial", "contour"))
-    lo, hi = IMAGE_JOB_STAGES["extract"]
+    lo, hi = 0.0, 1.0  # the body asks for no series, so the extraction is the whole bar
     inner = [d["fraction"] for _, ev, d in got[:cut] if ev == "stage" and d["stage"] == "extract" and lo < d["fraction"] < hi]
     assert len(inner) >= 4, names
     assert inner == sorted(set(inner))

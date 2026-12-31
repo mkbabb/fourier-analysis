@@ -14,12 +14,16 @@ Asked for in TRIAGE-16 rows F-a ("the fourier API seems to be very slow") and 50
 | POST | body | replaces | `result` |
 |---|---|---|---|
 | `/api/equations/jobs` | `ComputeEquationRequest` (as `/api/equations/compute`) | `POST /api/equations/compute` | the `/compute` response, field for field |
-| `/api/images/{slug}/jobs` | `{contour_settings, epicycles, bases}` | `extract-contour` + `compute/epicycles` + `compute/bases` | `{contour, epicycles, bases}` |
-| `/api/contours/{hash}/jobs` | `{epicycles, bases}` | `compute/epicycles` + `compute/bases` | `{epicycles, bases}` |
+| `/api/images/{slug}/jobs` | `{contour_settings, epicycles?, bases?}` | `extract-contour` + `compute/epicycles` + `compute/bases` | `{contour, epicycles?, bases?}` |
+| `/api/contours/{hash}/jobs` | `{epicycles?, bases?}`, at least one | `compute/epicycles` + `compute/bases` | `{epicycles?, bases?}` |
 
 `epicycles` is `compute/epicycles`' body (`{n_harmonics, n_points}`), `bases` is
-`compute/bases`' body (`{max_degree, n_points, levels, n_eval}`), `contour_settings`
-is `extract-contour`'s. In a result, `contour` is what `extract-contour` returns
+`compute/bases`' body (`{max_degree, n_points, levels, n_eval, families}`), `contour_settings`
+is `extract-contour`'s. A series left out is not computed, and the result does not carry it.
+The bases are most of a job's bytes, so the page asks for them only once a polynomial basis
+is shown, and then for `families: ["chebyshev"]` alone: it sums the Fourier levels from the
+spectrum it already holds, and the Legendre least-squares sum at a level is the Chebyshev one.
+Points come rounded to a thousandth of a pixel, coefficients to a millionth. In a result, `contour` is what `extract-contour` returns
 and `epicycles` / `bases` are each compute's `data`.
 
 Each POST answers **202**:
@@ -74,10 +78,11 @@ Partials:
   exact tier; if it fails the bar moves on to `identify` and the coefficients
   arrive with the `result`.
 
-**Image** (`/api/images/{slug}/jobs`): `queued` 0, `extract` 0 – 0.85, `epicycles`
-0.85 – 0.88, `bases` 0.88 – 1 with `{done, total}` per level. **Contour**
-(`/api/contours/{hash}/jobs`): `epicycles` 0 – 0.05, `bases` 0.05 – 1. The weights are
-measured costs (extraction ~5 s of a ~6 s first compute on this Mac, about twice that
+**Image** (`/api/images/{slug}/jobs`): `queued` 0, then `extract`, `epicycles` and `bases`
+(with `{done, total}` per level), each over its share of the cost of the stages the body asks
+for: with every series, 0 – 0.88, 0.88 – 0.886 and 0.886 – 1; with the epicycles alone, `extract`
+runs to 0.994. **Contour** (`/api/contours/{hash}/jobs`): the same, without `extract`. The
+weights are measured costs (extraction ~5 s of a ~6 s first compute on this Mac, about twice that
 in production). Extraction reports its start, five checkpoints of the drawing (after
 the first subject model, the subject mask, the line maps, the vectorised lines and the
 routing: about 0.12, 0.47, 0.80, 0.84 and 0.98 of the stage) and its end, so the bar
@@ -225,7 +230,8 @@ stays synchronous (a re-render of known coefficients, milliseconds).
 
 - One API process (`WORKERS=1`): jobs live in its memory; the API refuses to boot with
   `WORKERS > 1`. Scaling out needs the registry in Mongo first.
-- nginx: the stream sends `X-Accel-Buffering: no`, so the gateway does not buffer it;
+- nginx: the stream sends `X-Accel-Buffering: no`, so the gateway does not buffer it (and
+  compresses it event by event);
   the 15 s keepalive stays inside `proxy_read_timeout` (120 s). The job-creating POSTs
   ride the gateway's compute rate zone like the synchronous computes.
 - A deploy restarts the process and drops live jobs; a client's reconnect then gets
