@@ -18,6 +18,7 @@ import PaperArticleWindow from "./PaperArticleWindow.vue";
 import PaperSearchModal from "./search/PaperSearchModal.vue";
 import { PAPER_TOC_KEY, assertSectionRampFits, sectionColorVar, type PaperTocModel } from "./paperToc";
 import { useScrollNavigation } from "./useScrollNavigation";
+import { createStagedMounts, STAGED_MOUNTS } from "./stagedMounts";
 import { usePaperSearch } from "./search/usePaperSearch";
 // One specifier, one import — the type used to arrive on a second `import type`
 // line from the same module (`no-duplicate-imports`, TS6133 when it fell dead).
@@ -78,12 +79,17 @@ const SCROLL_POS_KEY = "paper-active-section";
 /** The lg breakpoint the sidebar and the floating ToC split on (UIA-F-22). */
 const isDesktop = useMediaQuery("(min-width: 1024px)");
 
+/** How far ahead of the reader, each way, a section is mounted. On a phone it is
+ *  two views, so a flick stays over drawn paper while the sections ahead fill
+ *  in idle slices (`stagedMounts.ts`). Read at each scroll, as the port resizes. */
+const lead = () => (isDesktop.value ? 720 : Math.max(720, scrollViewportHeightPx.value * 2));
+
 const {
     visibleItems,
     topSpacerPx,
     bottomSpacerPx,
     measureSection,
-    ensureTargetWindow,
+    ensureTargetWindow: ensureWindow,
     getOffsetFor,
     activeId,
     activeRootId,
@@ -98,12 +104,33 @@ const {
     // 0.3.0 a section mounted this far ahead was still skipped by
     // `content-visibility`, its placeholder height went into the spacers, and
     // the content jumped by up to 2786px at 1440 when it left the window.
-    overscanBeforePx: 720,
-    overscanAfterPx: 720,
+    get overscanBeforePx() { return lead(); },
+    get overscanAfterPx() { return lead(); },
     leadingOffsetPx: sectionStartOffsetPx,
     warmTargetBefore: 2,
     warmTargetAfter: 3,
 });
+
+const stagedMounts = createStagedMounts({
+    topOf: (item) => getOffsetFor(item.id),
+    heightOf: (item) => {
+        const next = flatSections[item.index + 1];
+        const from = getOffsetFor(item.id);
+        const to = next ? getOffsetFor(next.id) : null;
+        return from === null || to === null ? item.estimatedHeight : to - from;
+    },
+    view: () => {
+        const top = (scrollContainer.value?.scrollTop ?? 0) - sectionStartOffsetPx.value;
+        return { top, bottom: top + (scrollContainer.value?.clientHeight ?? window.innerHeight) };
+    },
+});
+provide(STAGED_MOUNTS, stagedMounts);
+
+/** A jump's window: its sections, and any still filling, are mounted whole, for the landing is measured from them. */
+function ensureTargetWindow(id: string) {
+    stagedMounts.whole();
+    ensureWindow(id);
+}
 
 useClickDelegate({
     container: scrollContainer,
@@ -444,6 +471,7 @@ watch([scrollContainer, sectionWindowRoot], ([scroller, root]) => {
 onUnmounted(() => {
     scrollContainerResizeObserver?.disconnect();
     disarmProgress();
+    stagedMounts.dispose();
     window.removeEventListener("resize", handleWindowResize);
     window.removeEventListener("keydown", handleGlobalKeydown);
 });
