@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { copyFileSync, rmSync } from "node:fs";
+import { copyFileSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 import latexPaperPlugin from "@mkbabb/latex-paper/vite";
@@ -42,6 +42,19 @@ function notFoundPage(): Plugin {
         },
         closeBundle() {
             copyFileSync(join(outDir, "index.html"), join(outDir, "404.html"));
+        },
+    };
+}
+
+/** The document's first paint holds the fourier mark (index.html): the component's own drawing, so there is one. */
+function bootMark(): Plugin {
+    const component = fileURLToPath(new URL("./src/components/layout/FourierMark.vue", import.meta.url));
+    return {
+        name: "fourier:boot-mark",
+        transformIndexHtml(html) {
+            const svg = readFileSync(component, "utf8").match(/<svg[^]*?<\/svg>/)?.[0];
+            if (!svg || !html.includes("<!--fourier-mark-->")) throw new Error("boot-mark: no mark, or no seat for it");
+            return html.replace("<!--fourier-mark-->", svg.replace('class="fourier-mark"', 'class="boot-mark"'));
         },
     };
 }
@@ -137,6 +150,7 @@ export default defineConfig({
         vue(),
         withoutPhotographs(),
         notFoundPage(),
+        bootMark(),
         routePreloads(),
     ],
     base: process.env.VITE_BASE_URL || "/",
@@ -161,6 +175,9 @@ export default defineConfig({
         // here is named by its content and never changes, so `public/_headers`
         // lets a browser keep it for good; a picture may be redrawn in place.
         assetsDir: "app",
+        // A face is a file, never text in a stylesheet: inlined, KaTeX's small
+        // sizes were sent with every page that draws math, used or not.
+        assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
         // E.W7 T-P1 — manualChunks bundle split. Pre-W7 the index chunk was
         // 854 kB (warned by Vite). A named vendor chunk is only ever for a
         // cluster EVERY route loads (it is cached apart from the app code):

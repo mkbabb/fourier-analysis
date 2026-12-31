@@ -729,3 +729,16 @@ canvas,
 .button[data-emphasis="text"][data-tone="neutral"] {
     --button-accent: var(--section-color-7);
 }
+
+/* The masthead's ℱ is the system's math glyph: neither Fraunces nor Computer
+   Modern draws it. Named first in the glyph's stack, Fraunces was still fetched
+   for it (a browser takes the line's metrics from the first face), 82 kB on the
+   home page for a face that drew nothing. The margins are the difference of the
+   two faces' baselines (0.8615em and 0.7583em), so the title's lines stay where
+   they were. */
+@layer glass-overrides {
+    .fourier-f {
+        --font-display: var(--font-serif-math);
+        margin-block: 0.1032em -0.1032em;
+    }
+}

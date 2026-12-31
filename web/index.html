@@ -56,6 +56,25 @@
              `@layer components` recipes BY ORDER instead of by being unlayered.
         -->
         <style>@layer theme, base, components, utilities, glass-overrides;</style>
+        <!-- The mark's seat before the app is up: the folded dock's centre, on a
+             desk, on a touch screen, and on a phone on its side (`AppDock.vue`'s
+             gutters around glass's plate). A phone page with a pane seat holds
+             the seal at the plate's start, half that seat to the left. -->
+        <style>
+            .boot-mark {
+                position: absolute;
+                inset-block-start: 2.5rem;
+                inset-inline-start: 50%;
+                inline-size: calc(var(--dock-h) * 0.74);
+                block-size: calc(var(--dock-h) * 0.74);
+                translate: -50% -50%;
+            }
+            .boot-mark .s-red { fill: none; stroke: var(--viz-fourier); }
+            .boot-mark .f-ink { fill: var(--foreground); }
+            @media (pointer: coarse) { .boot-mark { inset-block-start: 2.375rem; } }
+            @media (orientation: landscape) and (max-height: 500px) { .boot-mark { inset-block-start: 1.875rem; } }
+            @media (width < 40rem) { .boot-mark--pane { inset-inline-start: calc(50% - 1.5625rem); } }
+        </style>
 
         <!-- X.F.W3 `.e` / `fr-App MG-γ` ⊕ `m-2`/`L-3`/`C-7` ⊕ `R-8` — THE
              PRE-PAINT ARM OF THE ONE DARK-MODE OWNER.
@@ -101,7 +120,17 @@
         </script>
     </head>
     <body>
-        <div id="app"></div>
+        <!-- THE FIRST PAINT. The app draws once its script and its page's code
+             have arrived, seconds on a phone line, and until then the screen was
+             white. The document paints what every page opens on instead: the
+             ground and its grid (`App.vue`'s own classes) and the fourier mark,
+             where the folded dock will hold it, so the dock forms around it.
+             `app.mount` replaces it. The mark is `FourierMark.vue`'s drawing,
+             put here by the build (vite.config.ts `bootMark`). -->
+        <div id="app"><div class="app-shell h-dvh flex flex-col bg-background text-foreground paper-texture overflow-hidden isolate" aria-hidden="true"><div class="paper-grid fixed inset-0 -z-10 pointer-events-none"></div><!--fourier-mark--></div></div>
+        <script>
+            if (/^\/(equation|[wvs]\/.)/.test(location.pathname)) document.querySelector(".boot-mark").classList.add("boot-mark--pane");
+        </script>
         <script type="module" src="/src/main.ts"></script>
     </body>
 </html>
