@@ -45,7 +45,7 @@ import {
 } from "@mkbabb/glass-ui/dialog";
 import { normalizeBasisKey } from "@/lib/basis";
 import { jobProgressValue, jobStageLabel } from "@/lib/jobProgress";
-import { Skeleton } from "@mkbabb/glass-ui/skeleton";
+import { Skeleton } from "@mkbabb/glass-ui";
 
 const router = useRouter();
 const route = useRoute();

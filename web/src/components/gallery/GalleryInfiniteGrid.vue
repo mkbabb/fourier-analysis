@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { GalleryTier, Visualization } from "@/lib/types";
 import { InfiniteScroll } from "@mkbabb/glass-ui/infinite-scroll";
-import { Skeleton } from "@mkbabb/glass-ui/skeleton";
+import { Skeleton } from "@mkbabb/glass-ui";
 import GalleryCard from "./GalleryCard.vue";
 
 defineProps<{

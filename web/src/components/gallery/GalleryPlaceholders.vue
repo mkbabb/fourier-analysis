@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Skeleton } from "@mkbabb/glass-ui/skeleton";
+import { Skeleton } from "@mkbabb/glass-ui";
 import { Card } from "@mkbabb/glass-ui/card";
 
 /**
