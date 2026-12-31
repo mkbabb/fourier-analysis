@@ -150,7 +150,7 @@ export function createStagedMounts(layout: MountView, slice: Slice = browserSlic
         },
         whole() {
             wholeUntil = now() + JUMP_MS;
-            for (const [item, step] of [...pending]) {
+            for (const [item, step] of pending) {
                 while (!step());
                 done(item);
             }
