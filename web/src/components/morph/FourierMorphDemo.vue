@@ -17,8 +17,7 @@
                  `display: contents` there). Beside the controls the rail is the
                  sticky column, actions under the plate as before. -->
             <div class="stage-rail">
-                <section class="stage-column paper-texture" aria-label="Morph stage">
-                    <div class="band-grid paper-grid" aria-hidden="true" />
+                <section class="stage-column" aria-label="Morph stage">
                     <MorphShapePreview
                         :current-path="morph.currentPath.value"
                         :phase="morph.phase.value"
@@ -296,31 +295,13 @@ function handleReset() {
     gap: var(--space-family);
 }
 
-/* Below 1024px the stage band sticks to the top of `<main>` on the page's own
-   ground, so the controls scroll beneath it. X-DS DS-F-C6: that ground is the
-   paper grid, not a flat --background slab. X-DS pass 4 · DS-F4-C2: the band
-   carries the shell's layers exactly (App.vue): the page tone with the
-   `.paper-texture` ground, and glass's `.paper-grid` as its own layer above
-   it, both fixed to the viewport, so band and page are one tone and the lines
-   run through unbroken. It spans the scroller's full inline size (out over
-   `.demo-page`'s gutter), so nothing scrolling under it shows beside it.
-   X-DS DS-F5-C4 (folds DS-F4-C2's hunk): it ends on one hairline, so content
-   scrolls under a rule, not under a cut. X-DS pass 15 · DS-F15X-T1: the rule
-   is --border, not --border-soft, which all but vanished on the dark paper
-   ground at 1px, so the rule reads in both themes. X-DS fourier pass 8
-   (critic F8C) · DS-F8C-C3: /paper's band recipe (DS-F7C-C1) — the rule is
-   transparent at rest and turns --border only once `<main>` has scrolled
-   (App.vue's `data-scrolled`), so at scrollTop 0 no line crosses the grid.
-   X-DS fourier pass 10 (critic F10C) · DS-F10C-L1: the rule is the cards'
-   measure, not the band's: the band runs out over the gutter so nothing shows
-   beside it, and a border on it stood 16px past the cards on each side. It is
-   hung under the band's foot (`::after`, inset by the gutter it spans), as
-   /paper's band rule (DS-F7C-C1), so it adds nothing to the band's height. */
 /* X §0hm D-21: below 1024px the stage is the page's hero, a full-width 1:1
-   plate (MorphShapePreview), so it no longer pins: a sticky band that size
-   would hold half the phone over the controls, and the 120 px strip it shrank
-   to (DS-F5-C1) read as a thumbnail. It scrolls with the page, on the band's
-   own ground. */
+   plate (MorphShapePreview). It scrolls with the page and nothing passes under
+   it, so it paints no ground of its own: the shell's page tone and grid
+   (App.vue) show through, one tone and one set of lines. It must not take a
+   ground fixed to the viewport (`background-attachment: fixed`): Chrome then
+   scrolls the whole page on the main thread, and every busy frame stops the
+   scroll under the finger. */
 .stage-column {
     position: relative;
     z-index: 1;
@@ -330,8 +311,6 @@ function handleReset() {
     gap: var(--space-atom);
     margin-inline: calc(-1 * var(--page-gutter));
     padding: var(--space-atom) var(--page-gutter);
-    background-color: var(--background);
-    background-attachment: fixed;
 }
 
 main[data-scrolled] .demo-page::before {
@@ -343,14 +322,6 @@ main[data-scrolled] .demo-page::before {
    ordinary flex item of `.demo-layout` that scrolls with the controls. */
 .stage-rail {
     display: contents;
-}
-
-.band-grid {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-attachment: fixed;
 }
 
 .controls-column {
@@ -401,7 +372,6 @@ main[data-scrolled] .demo-page::before {
         margin-inline: 0;
         padding: 0;
         align-items: start;
-        background: none;
     }
 
     /* DS-F10C-L1: beside the controls nothing bands the top, so the cut is
@@ -418,10 +388,6 @@ main[data-scrolled] .demo-page::before {
         block-size: 1px;
         margin-block: calc(-1 * var(--space-body)) calc(var(--space-body) - 1px);
         pointer-events: none;
-    }
-
-    .band-grid {
-        display: none;
     }
 
     .stage-rail > *,
@@ -472,10 +438,6 @@ main[data-scrolled] .demo-page::before {
         top: var(--space-family);
         margin-inline: 0;
         padding: 0;
-        background: none;
-    }
-    .band-grid {
-        display: none;
     }
     .demo-header {
         grid-column: 2;
