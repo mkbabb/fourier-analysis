@@ -24,7 +24,7 @@
  * seeds the smoother at the first amplitude, so a freshly mounted row does not
  * animate up from zero.
  */
-import { computed, defineComponent, h, ref, toRef } from "vue";
+import { computed, defineComponent, h, toRef } from "vue";
 import { Button } from "@mkbabb/glass-ui/button";
 import { FadingScroll } from "@mkbabb/glass-ui/fading-scroll";
 import { useAnimatedNumber } from "@mkbabb/glass-ui/motion";
@@ -49,7 +49,8 @@ const props = withDefaults(
     },
 );
 
-const expanded = ref(false);
+/** The longer list, kept by the panel: the readout is only mounted while its layer is open. */
+const expanded = defineModel<boolean>("expanded", { default: false });
 
 const rows = computed(() =>
     props.paired ? props.components.filter((c) => c.index >= 0) : props.components,
