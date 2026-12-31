@@ -90,11 +90,13 @@ export function usePaperSearch(options: {
      * then gone).
      */
     const leaving = ref(false);
+    let paletteLeaving = false;
     let pendingTarget: string | null = null;
     let disposed = false;
 
     function settle() {
         leaving.value = false;
+        paletteLeaving = false;
         clear();
         const target = pendingTarget;
         pendingTarget = null;
@@ -131,6 +133,7 @@ export function usePaperSearch(options: {
 
     function close() {
         const presented = panelOpen.value || isExpanded.value;
+        paletteLeaving = isExpanded.value;
         isOpen.value = false;
         isExpanded.value = false;
         if (presented) leaving.value = true;
@@ -147,6 +150,7 @@ export function usePaperSearch(options: {
         (open) => {
             if (!open || !leaving.value) return;
             leaving.value = false;
+            paletteLeaving = false;
             const target = pendingTarget;
             pendingTarget = null;
             if (target !== null) {
@@ -159,6 +163,16 @@ export function usePaperSearch(options: {
 
     function open() {
         isOpen.value = true;
+    }
+
+    /**
+     * The field took focus. The palette hands it back as its leave begins, and
+     * that is the palette going, not the reader reopening: read as a reopen it
+     * carried the pick out in the same press, and the palette stood still for
+     * 300 ms while the paper moved under it.
+     */
+    function fieldFocused() {
+        if (!paletteLeaving) open();
     }
 
     /** `PSM-42` / `L/D27`: ⌘K opens the palette, not just the dropdown. */
@@ -230,6 +244,7 @@ export function usePaperSearch(options: {
         close,
         clear,
         open,
+        fieldFocused,
         openPalette,
         onKeydown,
         listboxId,

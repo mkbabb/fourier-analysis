@@ -119,6 +119,13 @@ test.describe("the paper's desktop search", () => {
             { probe: { selector: "[role=option]" } },
         );
         expectEasedLeave(film, "palette, pick", { held: true });
+        // The pick is carried out when the palette has gone, not inside its leave.
+        expect(film.longestFrame, "a stalled frame inside the leave").toBeLessThan(100);
+        // Focus is back in the sidebar's field, and typing there searches.
+        const field = page.getByRole("combobox", { name: "Search the paper" }).first();
+        await expect(field).toBeFocused();
+        await page.keyboard.type("parseval");
+        await expect(page.locator(".paper-search-results [role=option]").first()).toBeVisible({ timeout: 15_000 });
     });
 });
 

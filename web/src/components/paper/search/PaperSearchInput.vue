@@ -29,6 +29,13 @@ watch(
     { flush: "sync" },
 );
 
+/* Typing opens the search: after a pick the field holds the focus with the
+   search closed. */
+function type(q: string) {
+    props.search.query.value = q;
+    props.search.open();
+}
+
 /**
  * UIA-F-62 — the in-field ✕ is labelled "Clear search" and it CLEARS: it used
  * to call `close()`, which also closed the search (on the floating bar, the
@@ -77,9 +84,9 @@ defineExpose({ focus });
                 : undefined
         "
         :model-value="search.query.value"
-        @input="search.query.value = ($event.target as HTMLInputElement).value"
+        @input="type(($event.target as HTMLInputElement).value)"
         @keydown="search.onKeydown"
-        @focus="search.isOpen.value = true"
+        @focus="search.fieldFocused()"
     >
         <!-- `MISS-DU1`: both action Buttons shipped at the default `md` rung,
              which is `--control-h-md` = `max(2.5rem * --ui-scale,
