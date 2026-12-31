@@ -401,21 +401,28 @@ test.describe("UIA-F-19 — one drop, one upload", () => {
 });
 
 test.describe("UIA-F-20 — the paper restores its scroll position", () => {
-    test("a reload returns to the saved section instead of the top", async ({ page }) => {
+    test("a reload returns to the line that was read", async ({ page }) => {
         await page.goto("/paper");
         const main = page.locator(".paper-scroll");
         await expect.poll(() => main.evaluate((el) => el.scrollHeight), { timeout: 10_000 }).toBeGreaterThan(5000);
         // Scroll the paper's scroller a long way into the paper.
         await main.evaluate((el) => el.scrollTo({ top: el.scrollHeight * 0.5 }));
         await expect
-            .poll(() => page.evaluate(() => sessionStorage.getItem("paper-active-section")), { timeout: 10_000 })
+            .poll(() => page.evaluate(() => sessionStorage.getItem("paper-reading-place")), { timeout: 10_000 })
             .not.toBeNull();
-        const saved = await page.evaluate(() => sessionStorage.getItem("paper-active-section"));
+        await page.waitForTimeout(1000); // the sections in view take their real heights
+        // The section under the view's top edge, and how far into it the view stands.
+        const line = () => main.evaluate((el) => {
+            const top = el.getBoundingClientRect().top;
+            const s = [...el.querySelectorAll<HTMLElement>(".paper-window-section")].find((e) => e.getBoundingClientRect().bottom > top + 1)!;
+            return { id: s.dataset.paperWindowId, at: s.getBoundingClientRect().top - top };
+        });
+        const read = await line();
         await page.reload();
         await expect.poll(() => main.evaluate((el) => el.scrollTop), { timeout: 10_000 }).toBeGreaterThan(1000);
-        const top = await page.evaluate((id) => document.getElementById(id!)?.getBoundingClientRect().top ?? null, saved);
-        expect(top, `section #${saved} is brought into view`).not.toBeNull();
-        expect(Math.abs(top!)).toBeLessThan(900);
+        await expect.poll(async () => (await line()).id, { timeout: 10_000 }).toBe(read.id);
+        await page.waitForTimeout(1000);
+        expect(Math.abs((await line()).at - read.at), "px from the line that was read").toBeLessThanOrEqual(4);
     });
 });
 

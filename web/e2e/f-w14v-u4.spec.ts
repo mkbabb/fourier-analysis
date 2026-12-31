@@ -190,8 +190,10 @@ test.describe("X.F.W14V.u4 — the stage surface and its readouts", () => {
         expect(guard, "Tooltip guard: every trigger is a focusable element").toEqual([]);
         expect(fragment, "no fragment root inside a Transition").toEqual([]);
         // Each coefficient row that carries a tooltip is reachable by keyboard.
+        // (The rows are mounted while their layer is open.)
+        await page.locator('[data-slot="configurator-layer-trigger"]', { hasText: "Coefficients" }).click();
         const rows = page.locator(".coeff-row");
-        expect(await rows.count()).toBeGreaterThan(0);
+        await expect(rows.first()).toBeVisible();
         for (const tab of await rows.evaluateAll((els) => els.map((e) => (e as HTMLElement).tabIndex)))
             expect(tab, "a coefficient row is focusable").toBeGreaterThanOrEqual(0);
     });
