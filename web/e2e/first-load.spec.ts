@@ -56,6 +56,17 @@ test.describe("the document", () => {
         expect([...asked.keys()].some((u) => ENTRY_SCRIPT.test(u))).toBe(true);
     });
 
+    test("the paper fetches no face for a glyph the face does not have", async ({ page }) => {
+        const faces: string[] = [];
+        page.on("request", (r) => /\.woff2$/.test(r.url()) && faces.push(r.url().split("/").pop()!));
+        await page.goto(`${PROD}/paper`, { waitUntil: "load" });
+        await expect(page.locator(".fourier-f").first()).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        // Fraunces and the bold italic are named for the title's ℱ and hold no such glyph.
+        expect(faces.filter((f) => /^(fraunces|cmunbi|.*-ext)/.test(f))).toEqual([]);
+        expect(faces.length).toBeGreaterThan(0);
+    });
+
     test("only files named by their content are kept for good", async () => {
         const headers = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
         const kept = [...headers.matchAll(/^(\/\S+)\n(?:[ \t]+.*\n)*?[ \t]+Cache-Control:.*immutable/gm)].map((m) => m[1]);
