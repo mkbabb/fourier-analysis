@@ -85,6 +85,8 @@ export interface StagedMounts {
 
 export function createStagedMounts(layout: MountView, slice: Slice = browserSlice, now = () => performance.now()): StagedMounts {
     const pending = new Map<FlatPaperSection, () => boolean>();
+    /** Sections that left before they were whole: the height read from them is a part's, not theirs. */
+    const partRead = new Set<string>();
     let cancel: (() => void) | null = null;
     let wholeUntil = Number.NEGATIVE_INFINITY;
 
@@ -97,7 +99,7 @@ export function createStagedMounts(layout: MountView, slice: Slice = browserSlic
             // Above the reader: its height is held while it fills, so it is
             // staged only when that height is a measured one. Growing past an
             // estimate there would push the text under the reader's eye.
-            return height === item.estimatedHeight ? groups : 1;
+            return height === item.estimatedHeight || partRead.has(item.id) ? groups : 1;
         }
         // The part down to the foot of the view is on screen as it mounts.
         return Math.min(groups, Math.max(1, Math.ceil((groups * (viewBottom - top)) / height)));
@@ -122,11 +124,16 @@ export function createStagedMounts(layout: MountView, slice: Slice = browserSlic
         if (next) cancel = slice(run, next.soon);
     }
 
+    function done(item: FlatPaperSection): void {
+        pending.delete(item);
+        partRead.delete(item.id);
+    }
+
     function run(): void {
         cancel = null;
         const next = nearest();
         if (!next) return;
-        if (pending.get(next.item)!()) pending.delete(next.item);
+        if (pending.get(next.item)!()) done(next.item);
         arm();
     }
 
@@ -138,12 +145,14 @@ export function createStagedMounts(layout: MountView, slice: Slice = browserSlic
             arm();
         },
         remove(item) {
-            pending.delete(item);
+            if (pending.delete(item)) partRead.add(item.id);
         },
         whole() {
             wholeUntil = now() + JUMP_MS;
-            for (const step of pending.values()) while (!step());
-            pending.clear();
+            for (const [item, step] of [...pending]) {
+                while (!step());
+                done(item);
+            }
         },
         dispose() {
             cancel?.();
