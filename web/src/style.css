@@ -452,6 +452,10 @@ article.paper-article {
 :is(.viz-configurator, .eq-configurator) .configurator-aside {
     --control-surface-blur: none;
 }
+/* A field under the pointer takes its blur from the card's rung instead. */
+:is([data-surface="opaque"], :is(.viz-configurator, .eq-configurator) .configurator-aside) .field-control {
+    --glass-blur-floating: none;
+}
 
 /* X-DS pass 15 · DS-F17-C1 — the Configurator aside's section label on the
    app's card-title rung (subheading at 500, the /morph card titles' since

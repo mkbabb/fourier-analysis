@@ -277,7 +277,7 @@ def test_opening_a_linked_outline_keeps_it_and_its_picture(monkeypatch):
             return {}
 
         monkeypatch.setattr("api.routers.contours.series_work", nothing)
-        status, raw = await asgi("POST", f"/api/contours/{h}/jobs", b"{}", [JSON])
+        status, raw = await asgi("POST", f"/api/contours/{h}/jobs", b'{"epicycles": {}}', [JSON])
         assert status == 202, raw
         used = await ages()
         await asyncio.gather(*(j.task for j in jobs.registry._jobs.values()))
