@@ -85,6 +85,7 @@ export function isAbortError(e: unknown): boolean {
 // a structural union that accepts any serialisable object without a cast.
 
 import { ApiProblem, readRateLimitResetSeconds } from "./api-problem";
+import { eventReader } from "./sse";
 
 export type CoreAuth = "session" | "admin" | "none";
 
@@ -857,35 +858,6 @@ interface JobTicket {
     events_url: string;
 }
 
-interface JobEvent {
-    id: number;
-    event: string;
-    data: string;
-}
-
-/** Parse SSE blocks out of `buffer`; returns the complete events and the rest. */
-function parseSse(buffer: string): { events: JobEvent[]; rest: string } {
-    const events: JobEvent[] = [];
-    const blocks = buffer.split(/\r?\n\r?\n/);
-    const rest = blocks.pop() ?? "";
-    for (const block of blocks) {
-        let id = NaN;
-        let event = "message";
-        const data: string[] = [];
-        for (const line of block.split(/\r?\n/)) {
-            if (!line || line.startsWith(":")) continue;
-            const i = line.indexOf(":");
-            const field = i < 0 ? line : line.slice(0, i);
-            const value = i < 0 ? "" : line.slice(i + 1).replace(/^ /, "");
-            if (field === "id") id = Number(value);
-            else if (field === "event") event = value;
-            else if (field === "data") data.push(value);
-        }
-        if (data.length || event !== "message") events.push({ id, event, data: data.join("\n") });
-    }
-    return { events, rest };
-}
-
 const JOB_RECONNECT_MS = 2000;
 const JOB_RECONNECTS = 8;
 
@@ -909,15 +881,12 @@ async function followJob<T>(ticket: JobTicket, on: JobHandlers, signal: AbortSig
         if (res.status === 404) throw new JobLost();
         if (res.ok && res.body) {
             const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-            let buffer = "";
+            const read = eventReader();
             try {
                 for (;;) {
                     const { value, done } = await reader.read();
                     if (done) break;
-                    buffer += value;
-                    const parsed = parseSse(buffer);
-                    buffer = parsed.rest;
-                    for (const ev of parsed.events) {
+                    for (const ev of read(value)) {
                         if (Number.isFinite(ev.id)) after = Math.max(after, ev.id);
                         const data = ev.data ? JSON.parse(ev.data) : null;
                         if (ev.event === "stage") on.stage?.(data as JobStage);

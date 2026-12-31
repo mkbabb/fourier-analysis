@@ -221,8 +221,11 @@ watch(
         lastExtractionKey = store.contour ? currentExtractionKey() : null;
         suppressSettingsRecompute = true;
 
+        // A contour already in hand (a saved piece's, a draft's) is computed as
+        // it stands: it may have been drawn by hand, and it was already found.
         if (!store.epicycleData && !store.basesData && !store.computing) {
-            runCompute();
+            if (store.contour) runRecompute();
+            else runCompute();
         }
     },
     { immediate: true },

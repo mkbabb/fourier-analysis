@@ -24,32 +24,13 @@
         <meta property="og:image:alt" content="Four nested circles of a Fourier series, drawn in red." />
         <meta name="twitter:card" content="summary_large_image" />
 
-        <!-- X.F.W4 / SP-10 · FR-AH-36 — the CM preloads, made matchable.
-
-             `crossorigin` is NOT about the origin. A font fetched by
-             `@font-face` is ALWAYS made in CORS-anonymous mode, so a preload
-             WITHOUT the attribute occupies a different cache key and can never
-             be matched by the fetch it exists to warm — the previous comment's
-             same-origin reasoning was wrong on the platform rule, and these
-             three files (402,944 B) were fetched at highest priority on every
-             route and then discarded, twice over: the faces also had no
-             consumer, because `--font-serif`/`--font-serif-math` resolved to an
-             unloaded Plus Jakarta stack (FR-AH-2).
-
-             Both halves of FR-AH-36's alternative are now met — the faces have
-             a consumer (the CM identity is committed at `style.css`'s `@theme`)
-             and the preloads can match — so they live rather than die. The
-             remaining question is how many of the three belong in the critical
-             set at all; that is FR-AH-1's boot-payload budget, measured with
-             the JSON prune and not guessed here. -->
-        <link rel="preload" href="/fonts/Serif/cmunrm.woff2" as="font" type="font/woff2" crossorigin />
-        <link rel="preload" href="/fonts/Serif/cmunbx.woff2" as="font" type="font/woff2" crossorigin />
-        <link rel="preload" href="/fonts/Serif/cmunti.woff2" as="font" type="font/woff2" crossorigin />
-
-        <!-- Self-hosted webfonts: Computer Modern Serif body face + Fraunces
-             (display) + Fira Code (mono). KaTeX CSS is bundler-imported in
-             main.ts (fingerprinted, same-origin). Zero third-party origins. -->
-        <link rel="stylesheet" href="/fonts.css" />
+        <!-- The faces every page's first screen draws, asked for beside the
+             stylesheet that names them. `crossorigin` is required: a font
+             fetched by `@font-face` is always made in CORS-anonymous mode, and
+             a preload without it can never be matched (FR-AH-36). The bundler
+             rewrites each href to the hashed file `src/styles/fonts.css` names. -->
+        <link rel="preload" href="/src/assets/fonts/cmunrm-latin.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href="/src/assets/fonts/cmunbx-latin.woff2" as="font" type="font/woff2" crossorigin />
 
         <!-- X.F.W4 / SP-6 · FR-AH-30 — THE CASCADE-LAYER ORDER, declared once,
              in the document head, before any stylesheet this document loads.
