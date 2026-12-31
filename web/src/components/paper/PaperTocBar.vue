@@ -291,8 +291,6 @@ watch(
     gap: 0.25rem;
     padding: calc(0.5rem - 1px);
     border-radius: var(--radius-dock);
-    /* Its controls take the dock's round ends (O41 S3). */
-    --radius-control: var(--radius-stadium);
 }
 
 .floating-toc-title-btn,
@@ -452,5 +450,6 @@ watch(
     text-align: start;
     white-space: normal;
     line-height: 1.35;
+    border-radius: var(--radius-lg);
 }
 </style>

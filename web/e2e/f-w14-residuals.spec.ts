@@ -7,7 +7,7 @@ import { SAMPLE_IMAGE } from "./fixtures/sample";
  *
  *   G-r1  the desktop ToC's scroll-to-top: a glass Button beside the CONTENTS
  *         disclosure (not in its seat), and it scrolls the paper to the top.
- *   G-r2  `.sidebar-link` corner = glass's control corner, computed.
+ *   G-r2  `.sidebar-link` corner = glass's row canon (`--radius-lg`), computed.
  *   G-c1  `.c` r1: the sidebar enters on the pick (the upload in flight), not
  *         when the upload response lands. Its busy mark follows `.u4`'s rule
  *         (`8e19043`, UIA-F-71 ⊕ F-238; re-baselined at X.F.W14V Repair 1,
@@ -61,11 +61,11 @@ test.describe("F.W14.r — the desktop ToC (F.W13 `.a` residuals)", () => {
         await expect(disclosure).toHaveAttribute("aria-expanded", "true");
     });
 
-    test("G-r2 — `.sidebar-link` corner is glass's control corner", async ({ page }) => {
+    test("G-r2 — `.sidebar-link` corner is glass's row canon (`--radius-lg`)", async ({ page }) => {
         await openPaper(page);
         const read = await page.locator(".paper-sidebar .toc-link").first().evaluate((el) => {
             const probe = document.createElement("div");
-            probe.style.borderRadius = "var(--radius-control)";
+            probe.style.borderRadius = "var(--radius-lg)";
             el.parentElement!.appendChild(probe);
             const canon = getComputedStyle(probe).borderTopLeftRadius;
             probe.remove();

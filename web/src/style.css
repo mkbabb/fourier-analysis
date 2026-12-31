@@ -531,12 +531,13 @@ article.paper-article {
     );
 }
 
-/* An icon on its own is a circle here (F.W13, OA-13 and OA-14); glass's
-   icon-only Button is a rounded square since 11.4, and its disclosure trigger
-   puts that corner on a dock seat it is merged with. */
-.button[data-icon-only],
-.dock-icon-button.disclosure-trigger {
+/* The site's corners on glass 11.4, whose own defaults are small and square:
+   a control has round ends (an icon on its own is a circle; F.W13, OA-13 and
+   OA-14), a card, sheet or menu 20 px, a mark 8 px. */
+:root {
     --radius-control: var(--radius-stadium);
+    --radius-surface: 20px;
+    --radius-mark: 8px;
 }
 
 /* A control's label stands no smaller than a caption: glass floors the caption
@@ -629,8 +630,8 @@ article.paper-article {
    X.F.W11.a (OA-1) — `GCM-23` TAKEN: the rule-wide `inherit` corner is gone.
    It re-shaped each focused element to its PARENT's corner (a card's child
    took the card's radius on focus). Each of the four now carries its own token
-   corner — `.toc-link` (the paper ToC tree, X.F.W14V.au5; glass Button's
-   `--radius-control`) · `.floating-toc-top` (the phone bar's Scroll to top)
+   corner — `.toc-link` (the paper ToC tree, X.F.W14V.au5; glass's row canon
+   `--radius-lg`, X.F.W14.r) · `.floating-toc-top` (the phone bar's Scroll to top)
    · `.callout-btn` (the glass Button's `--radius-button`) · `.gallery-card`
    (`rounded-xl`) — and an outline follows its own element's corner. */
 .toc-link:focus-visible,
