@@ -97,6 +97,19 @@ ready_code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE/" || t
 say "READINESS GET / → ${ready_code} (want 404, inv-22)"
 [[ "$ready_code" == "404" ]] || fail=1
 
+# The gallery's demo pieces, seeded inside the read-only backend as on the host
+# (api/scripts/seed_gallery.py), then listed through the edge: the image carries
+# the pictures, extraction runs under the hardening, and no owner is exposed.
+# The account is a non-secret fixture.
+seed_out="$("${COMPOSE[@]}" exec -T -e FOURIER_SITE_OWNER=prod-smoke-site-owner backend \
+  uv run --no-sync python -m api.scripts.seed_gallery 2>&1)" || { say "SEED      the seed script failed"; fail=1; }
+printf '%s\n' "$seed_out" | tail -8 | sed 's/^/[prod-compose-smoke]     /'
+want_titles="$(python3 -c 'import json; print("|".join(sorted(s["title"] for s in json.load(open("api/seeds/gallery.json"))["seeds"])))')"
+listed="$(curl -sS --max-time 10 "$BASE/api/visualizations?limit=50" || true)"
+got_titles="$(python3 -c 'import json,sys; print("|".join(sorted(i["title"] for i in json.load(sys.stdin)["items"])))' <<<"$listed" 2>/dev/null || true)"
+say "SEED      GET /api/visualizations → ${got_titles:-nothing}"
+[[ "$got_titles" == "$want_titles" && "$listed" != *"prod-smoke-site-owner"* ]] || fail=1
+
 # COHESION §0hc.2 — the edge's compute limiter (nginx/fourier.conf api_compute,
 # 2 r/s burst 5) through the real edge and backend. A CORS preflight is never
 # counted or refused; a POST burst over the limit is refused by the EDGE (no

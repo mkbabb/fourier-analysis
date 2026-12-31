@@ -18,7 +18,7 @@ from api.responses import contour_points, contour_response
 from api.routers.jobs import JobCreated, created, job_error
 from api.services import computation, compute_cache, jobs
 from api.models.shared import ContourSettings
-from api.services.database import get_db
+from api.services.database import get_db, touch_document
 from api.services.image_storage import BlobNotFound, default_image_bounds, store_contour_asset
 
 router = APIRouter(prefix="/api/contours", tags=["contours"])
@@ -30,12 +30,15 @@ async def save_contour(req: SaveContourRequest):
     ys = req.points.get("y", [])
     # X·F F-D7 (FW6-G14): the editor's bounds are written with it, on the POST
     # (a GET never backfills them): the edited contour's, else the image's at
-    # the default extraction resize.
+    # the default extraction resize. The edited contour's extraction settings
+    # come with it, so a link to the edit restores the Controls that led to it.
+    contour_settings = None
     if req.from_contour is not None:
-        src = await get_db().contours.find_one({"contour_hash": req.from_contour}, {"image_bounds": 1})
+        src = await get_db().contours.find_one({"contour_hash": req.from_contour}, {"image_bounds": 1, "contour_settings": 1})
         if src is None:
             raise HTTPException(status_code=404, detail="Source contour not found")
         image_bounds = src.get("image_bounds")
+        contour_settings = src.get("contour_settings")
     else:
         image_bounds = None
     if image_bounds is None:
@@ -43,7 +46,8 @@ async def save_contour(req: SaveContourRequest):
             image_bounds = default_image_bounds(await get_image_asset(req.image_slug), ContourSettings().resize)
         except BlobNotFound as exc:
             raise HTTPException(status_code=404, detail="Image blob not found") from exc
-    doc = await store_contour_asset(xs, ys, req.image_slug, source="editor", image_bounds=image_bounds)
+    doc = await store_contour_asset(xs, ys, req.image_slug, source="editor", image_bounds=image_bounds,
+                                    contour_settings=contour_settings)
     return contour_response(doc)
 
 
@@ -136,7 +140,11 @@ CONTOUR_JOB_STAGES: dict[str, tuple[float, float]] = {
 async def start_contour_job(contourHash: str, req: SeriesJobRequest) -> Any:
     """compute/epicycles and compute/bases as one job (an edited contour's
     recompute): ``result`` is ``{epicycles, bases}``, each compute's ``data``."""
-    await get_contour(contourHash)
+    doc = await get_contour(contourHash)
+    # Recency rides the write verbs (X·F F-D5): an outline opened by its key is
+    # never extracted again, so its job is the use that keeps it and its picture.
+    await touch_document("contours", {"_id": doc["_id"]})
+    await touch_document("images", {"image_slug": doc.get("image_slug")})
 
     async def work(progress: jobs.Progress) -> dict:
         return await series_work(contourHash, req.epicycles, req.bases, progress)

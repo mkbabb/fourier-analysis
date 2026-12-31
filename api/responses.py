@@ -19,6 +19,7 @@ def contour_response(asset: dict) -> ContourAssetResponse:
         point_count=asset["point_count"],
         bbox=asset["bbox"],
         image_bounds=asset.get("image_bounds"),
+        contour_settings=asset.get("contour_settings"),
         preview_path=asset.get("preview_path", ""),
         created_at=asset["created_at"],
         last_accessed_at=asset["last_accessed_at"],
