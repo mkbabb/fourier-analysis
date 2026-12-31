@@ -546,6 +546,15 @@ article.paper-article {
     --radius-floor: var(--radius-xs);
 }
 
+/* A control on one of the site's solid plates has nothing behind it to blur, and
+   its blur is worked out again on every frame the plate's canvas or slider
+   moves. Glass clears its own blur tokens there but not this one, which `:root`
+   has already composed from them. */
+[data-surface="opaque"],
+:is(.viz-configurator, .eq-configurator) .configurator-aside {
+    --control-surface-blur: none;
+}
+
 /* A dialog stands a step rounder than a card (24 px), and the search palette
    that fills one takes its corner. */
 [data-slot="dialog-content"] {
