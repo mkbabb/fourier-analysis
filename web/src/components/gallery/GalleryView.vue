@@ -144,10 +144,14 @@ const unpublishedDrafts = computed(() =>
 // the banner's skeletons sat above the empty-state CTA while entries existed.
 // The grid fetch starts first, so its `loading` flag is set before the first
 // frame and the empty state waits for a real answer.
+/** False until the first page has been asked for: the first render shows the placeholders, never "No visualizations yet". */
+const asked = ref(false);
 onMounted(async () => {
     const adminToken = route.query.admin as string | undefined;
+    const firstPage = gallery.resetAndFetch();
+    asked.value = true;
     await Promise.all([
-        gallery.resetAndFetch(),
+        firstPage,
         workspace.refreshDrafts(),
         adminToken
             ? gallery.activateAdmin(adminToken).then(() => writeParams(router, { admin: undefined }, false, ownPage))
@@ -529,7 +533,7 @@ async function handlePublishDraft(draft: WorkspaceDraft) {
                      always rendered, and it is what it renders now. -->
                 <Transition name="gallery-page">
                     <div
-                        v-if="!gallery.entries.length && !gallery.loading"
+                        v-if="asked && !gallery.entries.length && !gallery.loading"
                         class="flex flex-col items-center justify-center flex-1 gap-4 text-muted-foreground py-6"
                     >
                         <!-- X-DS pass 2 · P2-18: a failed load is not an empty gallery. -->
@@ -555,7 +559,7 @@ async function handlePublishDraft(draft: WorkspaceDraft) {
                     </div>
                 </Transition>
                 <Transition name="gallery-page">
-                    <GalleryPlaceholders v-if="gallery.loading && !gallery.entries.length" />
+                    <GalleryPlaceholders v-if="(!asked || gallery.loading) && !gallery.entries.length" />
                 </Transition>
                 <Transition name="gallery-page">
                     <div

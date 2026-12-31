@@ -124,6 +124,10 @@ function bindRoot(value: Element | ComponentPublicInstance | null) {
    view. Whole, it is `deferred-section`'s again, and keeps its rendering. */
 .paper-window-section[data-filling] {
     content-visibility: visible;
+    /* `visible` drops the containment `auto` gives, and with it the block
+       formatting context: the section's first margin then left it, and the page
+       moved by that margin as each section began and ended its fill. */
+    display: flow-root;
 }
 
 .paper-window-spacer {
