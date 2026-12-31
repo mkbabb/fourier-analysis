@@ -99,7 +99,7 @@ describe("opening a saved piece", () => {
     it("asks for the picture's details and the outline together, and holds the outline before it announces the picture", async () => {
         const store = useWorkspaceStore();
         vi.mocked(api.getVisualization).mockResolvedValue({ data: viz, etag: '"1"' });
-        let answerMeta = (_: ImageMeta) => {};
+        let answerMeta: (meta: ImageMeta) => void = () => {};
         vi.mocked(api.getImageMeta).mockReturnValue(new Promise((r) => (answerMeta = r)));
         vi.mocked(api.getContour).mockResolvedValue(contour);
         const announced: unknown[] = [];

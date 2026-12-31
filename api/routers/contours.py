@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 
 from api.dependencies import get_contour, get_image_asset
 from api.lib.crud import errors
-from api.models.assets import ContourJobRequest, SaveContourRequest
+from api.models.assets import ContourJobRequest, SaveContourRequest, SeriesJobRequest
 from api.models.computation import (
     ComputeBasesRequest,
     ComputeEpicyclesRequest,
