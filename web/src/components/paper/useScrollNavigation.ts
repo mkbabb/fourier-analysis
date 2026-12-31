@@ -8,6 +8,12 @@ export interface ScrollNavigationOptions {
     getOffsetFor: (id: string) => number | null;
     recalculate: () => void;
     /**
+     * How much of the paper around the target the window mounts: 0 is what is
+     * in view and the target alone, `REACH_STEPS` its full reach. A far jump
+     * starts at 0 and widens a step a frame.
+     */
+    setReach: (step: number) => void;
+    /**
      * X·F F.W3 `.c` — `★NAV-1`. Maps a NON-section target id (a cross-reference
      * anchor, an equation, a theorem, a figure) to the flat section that
      * contains it, or null when nothing is known about it.
@@ -48,6 +54,9 @@ export interface ScrollNavigationOptions {
  */
 const SCRIM_CLEARANCE_PX = 40;
 
+/** The frames a far jump takes to widen the window to its full reach. */
+export const REACH_STEPS = 3;
+
 export function useScrollNavigation(opts: ScrollNavigationOptions) {
     const MAX_STACK = 20;
     const MIN_OVERLAY_MS = 200;
@@ -56,7 +65,7 @@ export function useScrollNavigation(opts: ScrollNavigationOptions) {
     const MAX_CORRECTIONS = 10;
     const STABLE_TARGET = 2;
     const STABILITY_PX = 6;
-    /** `★NAV-1`: frames to wait for a just-mounted element to enter the DOM. */
+    /** `★NAV-1`: frames to wait for a target to enter the DOM. */
     const MOUNT_ATTEMPTS = 30;
 
     const navStack = reactive<string[]>([]);
@@ -90,23 +99,28 @@ export function useScrollNavigation(opts: ScrollNavigationOptions) {
 
     /**
      * Compute the absolute scroll target for a section. Prefers real DOM position
-     * when the element is mounted, falls back to layout estimate.
+     * when the element is mounted, falls back to layout estimate. `into` asks
+     * for a line that far below the top of the section's box in the window
+     * (`readingPlace.ts` measures it from there); without it, the heading with
+     * its reading margin.
      */
     function computeAbsoluteTop(
         scroller: HTMLElement,
         id: string,
+        into: number | null = null,
     ): number | null {
         const layoutOffset = opts.getOffsetFor(id);
         if (layoutOffset == null) return null;
 
-        const el = document.getElementById(id);
+        const heading = document.getElementById(id);
+        const el = into === null ? heading : heading?.closest(".paper-window-section");
         const rawTop = el
             ? el.getBoundingClientRect().top -
               scroller.getBoundingClientRect().top +
               scroller.scrollTop
             : opts.contentStartOffsetPx.value + layoutOffset;
 
-        return Math.max(0, rawTop - getScrollOffset());
+        return Math.max(0, rawTop + (into ?? -getScrollOffset()));
     }
 
     /**
@@ -168,6 +182,7 @@ export function useScrollNavigation(opts: ScrollNavigationOptions) {
         clearTimeout(overlayTimer);
         clearTimeout(backFlagTimer);
         supersedeOverlayRun = null;
+        opts.setReach(REACH_STEPS);
     }
 
     onScopeDispose(dispose);
@@ -216,6 +231,7 @@ export function useScrollNavigation(opts: ScrollNavigationOptions) {
             if (correctionRaf) cancelAnimationFrame(correctionRaf);
             correctionRaf = 0;
             clearTimeout(overlayTimer);
+            opts.setReach(REACH_STEPS);
         };
 
         const finish = () => {
@@ -252,59 +268,73 @@ export function useScrollNavigation(opts: ScrollNavigationOptions) {
     // ── Teleport (far jump) ──────────────────────────────────
 
     /**
-     * Immediately scrolls to `initialTop` behind the overlay, then mounts
-     * the target section and runs a correction loop until stable.
+     * A far jump, behind the text's fade. The page goes to `initialTop` (the
+     * layout's estimate), and `mountId`'s section is mounted there: first the
+     * sections in view alone, then a wider ring of them on each of the next
+     * frames, so no one frame typesets them all. Nothing is measured while the
+     * window grows. Once it has its full reach, `measure` gives the target's
+     * own place, and the loop holds the page to it until it has stopped moving.
+     *
+     * ⊘ The loop is a loop and not a single settled scroll. Measured at F.W3:
+     * with one `recalculate()` the virtual window's spacer arithmetic had not
+     * converged when the overlay lifted, and `.paper-columns` ended above the
+     * viewport bottom — which clamps the STICKY sidebar and left the whole
+     * Contents panel, search field included, at `top: -149px`.
      */
-    function teleportTo(
+    function teleport(
         scroller: HTMLElement,
-        id: string,
+        mountId: string,
         initialTop: number,
+        measure: () => number | null,
     ) {
         withOverlay(scroller, (finish) => {
-            // 1. Scroll to the layout estimate immediately (behind overlay)
+            // The page moves first, so the window is asked for the destination
+            // and not for everything between here and there.
             scroller.scrollTo({ top: initialTop, behavior: "instant" as ScrollBehavior });
+            let reach = 0;
+            opts.setReach(reach);
+            opts.ensureTargetWindow(mountId);
 
-            // 2. Now mount the target section — Vue will process this during
-            //    the microtask queue, so the DOM updates before our next rAF.
-            opts.ensureTargetWindow(id);
-
-            // 3. Correction loop: refine position as sections mount & get measured
             let lastTop = initialTop;
             let stableFrames = 0;
+            let mountFrames = 0;
             let frames = 0;
 
             const correct = () => {
                 correctionRaf = 0;
                 opts.recalculate();
-                const top = computeAbsoluteTop(scroller, id);
+                const top = measure();
                 if (top == null) {
-                    // Section not in layout yet — unlikely but retry
-                    if (frames++ < 20) correctionRaf = requestAnimationFrame(correct);
+                    // The section is mounting; the target is not in the document yet.
+                    if (mountFrames++ < MOUNT_ATTEMPTS) correctionRaf = requestAnimationFrame(correct);
                     else finish();
                     return;
                 }
 
                 scroller.scrollTo({ top, behavior: "instant" as ScrollBehavior });
 
-                if (Math.abs(top - lastTop) < STABILITY_PX) {
-                    stableFrames++;
-                } else {
-                    stableFrames = 0;
-                }
+                if (Math.abs(top - lastTop) < STABILITY_PX) stableFrames++;
+                else stableFrames = 0;
                 lastTop = top;
 
-                if (
-                    stableFrames >= STABLE_TARGET ||
-                    frames++ >= MAX_CORRECTIONS
-                ) {
+                if (stableFrames >= STABLE_TARGET || frames++ >= MAX_CORRECTIONS) {
                     finish();
                     return;
                 }
                 correctionRaf = requestAnimationFrame(correct);
             };
 
-            // Wait one frame for Vue's DOM patch from ensureTargetWindow
-            correctionRaf = requestAnimationFrame(correct);
+            const widen = () => {
+                correctionRaf = 0;
+                if (reach < REACH_STEPS) {
+                    opts.setReach(++reach);
+                    opts.ensureTargetWindow(mountId);
+                    correctionRaf = requestAnimationFrame(widen);
+                } else {
+                    correct();
+                }
+            };
+            correctionRaf = requestAnimationFrame(widen);
         });
     }
 
@@ -373,7 +403,7 @@ export function useScrollNavigation(opts: ScrollNavigationOptions) {
                 // Far jump: teleport immediately with layout estimate.
                 // The overlay shows and scrolls BEFORE mounting heavy sections,
                 // eliminating the perceived freeze.
-                teleportTo(scroller, id, estimated);
+                teleport(scroller, id, estimated, () => computeAbsoluteTop(scroller, id));
             }
             return true;
         }
@@ -387,16 +417,17 @@ export function useScrollNavigation(opts: ScrollNavigationOptions) {
 
         if (ownerTop == null && mounted == null) return false;
 
-        if (ownerTop != null && owner != null) opts.ensureTargetWindow(owner);
-
         const reference = ownerTop ?? mounted ?? 0;
         const far =
             Math.abs(reference - scroller.scrollTop) >=
             teleportThreshold(scroller);
 
-        if (far && ownerTop != null) {
-            teleportToElement(scroller, id, ownerTop);
+        if (far && ownerTop != null && owner != null) {
+            teleport(scroller, owner, ownerTop, () => computeElementTop(scroller, id));
         } else {
+            // Near only: from here, a far target's window would be every section
+            // between, mounted at once in the press.
+            if (ownerTop != null && owner != null) opts.ensureTargetWindow(owner);
             nextTick(() =>
                 whenElementMounted(id, () => {
                     const s = opts.scrollContainer.value;
@@ -412,67 +443,30 @@ export function useScrollNavigation(opts: ScrollNavigationOptions) {
     }
 
     /**
-     * The far-jump arm of the element path: the same overlay bargain as
-     * `teleportTo`, landing on the ELEMENT rather than on the section head.
-     *
-     * ⊘ It runs `teleportTo`'s CORRECTION LOOP and not a single settled scroll,
-     * and that is not symmetry for its own sake. Measured this seat: with one
-     * `recalculate()` the virtual window's spacer arithmetic had not converged
-     * when the overlay lifted, and `.paper-columns` ended above the viewport
-     * bottom — which clamps the STICKY sidebar and left the whole Contents
-     * panel, search field included, at `top: -149px`. The section arm never
-     * showed it because it corrects for up to ten frames. A cure that lands the
-     * reader and breaks the furniture around them is not a cure.
+     * Back to the line the reader left: `into` px below the section's top (null
+     * for its heading). It is where the paper opens, not a journey, so a near
+     * place is taken at once and never scrolled to.
      */
-    function teleportToElement(
-        scroller: HTMLElement,
-        id: string,
-        initialTop: number,
-    ) {
-        withOverlay(scroller, (finish) => {
-            scroller.scrollTo({
-                top: initialTop,
-                behavior: "instant" as ScrollBehavior,
-            });
-
-            let lastTop = initialTop;
-            let stableFrames = 0;
-            let mountFrames = 0;
-            let frames = 0;
-
-            const correct = () => {
-                correctionRaf = 0;
-                opts.recalculate();
-                const top = computeElementTop(scroller, id);
-                if (top == null) {
-                    // The owning section is mounting; the element is not in the
-                    // document yet.
-                    if (mountFrames++ < MOUNT_ATTEMPTS) {
-                        correctionRaf = requestAnimationFrame(correct);
-                    } else {
-                        finish();
-                    }
-                    return;
-                }
-
-                scroller.scrollTo({
-                    top,
-                    behavior: "instant" as ScrollBehavior,
-                });
-
-                if (Math.abs(top - lastTop) < STABILITY_PX) stableFrames++;
-                else stableFrames = 0;
-                lastTop = top;
-
-                if (stableFrames >= STABLE_TARGET || frames++ >= MAX_CORRECTIONS) {
-                    finish();
-                    return;
-                }
-                correctionRaf = requestAnimationFrame(correct);
-            };
-
-            correctionRaf = requestAnimationFrame(correct);
-        });
+    function restorePlace(id: string, into: number | null): void {
+        const scroller = opts.scrollContainer.value;
+        if (!scroller) return;
+        const offset = opts.getOffsetFor(id);
+        if (offset == null) return;
+        const estimated = Math.max(
+            0,
+            opts.contentStartOffsetPx.value + offset + (into ?? -getScrollOffset()),
+        );
+        const measure = () => computeAbsoluteTop(scroller, id, into);
+        if (Math.abs(estimated - scroller.scrollTop) >= teleportThreshold(scroller)) {
+            teleport(scroller, id, estimated, measure);
+            return;
+        }
+        opts.ensureTargetWindow(id);
+        nextTick(() =>
+            requestAnimationFrame(() => {
+                scroller.scrollTo({ top: measure() ?? estimated, behavior: "instant" as ScrollBehavior });
+            }),
+        );
     }
 
     function navigateTo(id: string) {
@@ -588,5 +582,5 @@ export function useScrollNavigation(opts: ScrollNavigationOptions) {
         scroller.scrollTo({ top: 0, behavior: scrollBehavior() });
     }
 
-    return { navigateTo, navigateBack, scrollToTop, performScroll, navStack, dispose };
+    return { navigateTo, navigateBack, scrollToTop, performScroll, restorePlace, navStack, dispose };
 }

@@ -126,6 +126,21 @@ describe("mounting ahead of the reader", () => {
         expect(mount(items[3]!).mounted).toBe(1);
     });
 
+    it("above the reader, a height read from a section a jump left behind is still a guess", () => {
+        const items = paper(4);
+        const measured: Record<string, number> = {};
+        const { s, mounts, mount } = stage(items, { measured });
+        mount(items[1]!);
+        mounts.whole();
+        mounts.remove(items[1]!);
+        measured.s1 = 2300;
+        s.top = 6500;
+        s.clock = 5_000;
+        expect(mount(items[1]!).mounted).toBe(10);
+        // Read whole now, its height is known.
+        expect(mount(items[1]!).mounted).toBe(1);
+    });
+
     it("a section that leaves takes no more groups", () => {
         const items = paper(3);
         const { s, mounts, mount, tick } = stage(items);

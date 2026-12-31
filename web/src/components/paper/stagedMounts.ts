@@ -152,7 +152,10 @@ export function createStagedMounts(layout: MountView, slice: Slice = browserSlic
             wholeUntil = now() + JUMP_MS;
             for (const [item, step] of pending) {
                 while (!step());
-                done(item);
+                pending.delete(item);
+                // A far jump leaves it before it is drawn whole, and then the
+                // height read from it is still a part's.
+                partRead.add(item.id);
             }
         },
         dispose() {
