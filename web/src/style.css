@@ -444,6 +444,15 @@ article.paper-article {
     --ui-coarse-scale: 1.25;
 }
 
+/* A control on one of the site's solid plates has nothing behind it to blur, and
+   its blur is worked out again on every frame the plate's canvas or slider
+   moves. Glass clears its own blur tokens there but not this one, which `:root`
+   has already composed from them. */
+[data-surface="opaque"],
+:is(.viz-configurator, .eq-configurator) .configurator-aside {
+    --control-surface-blur: none;
+}
+
 /* X-DS pass 15 · DS-F17-C1 — the Configurator aside's section label on the
    app's card-title rung (subheading at 500, the /morph card titles' since
    DS-F16-C1). glass's default (`--type-heading` at 600) renders Computer
